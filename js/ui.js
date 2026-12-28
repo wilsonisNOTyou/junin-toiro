@@ -666,7 +666,7 @@
       if (!go.classList.contains("wait")) go.textContent = go.dataset.label;
       const can = PARTS.filter(({ p }) => swaps[p]);
       hands.hidden = !can.length && !alone;
-      hands.innerHTML = alone ? "はじめは、1人だけ。9人は、城の中で待っている。" : can.map(({ p }) => cap(p)).join("") + " 子を代える";
+      hands.innerHTML = alone ? "はじめは、1人だけ。9人は、城の中で待っている。" : can.map(({ p }) => cap(p)).join("") + " メンバーをえらぶ";
     }
     // まだ開いていない面 n をえらぼうとした
     const shut = n => cards.children[n] && pulse(cards.children[n], "no");
