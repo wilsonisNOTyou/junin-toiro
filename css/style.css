@@ -1,0 +1,2105 @@
+/* 画面の上に重なる文字とボタン。文字は DotGothic16(16の倍数の大きさで、くっきり出る) */
+@font-face {
+  font-family: Dot;
+  src: url(../font/dotgothic16-japanese-400-normal.woff2) format("woff2");
+  unicode-range: U+2190-21FF, U+2500-25FF, U+3000-30FF, U+4E00-9FFF, U+FF00-FFEF;
+  font-display: swap;
+}
+@font-face {
+  font-family: Dot;
+  src: url(../font/dotgothic16-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF;
+  font-display: swap;
+}
+:root {
+  --ink: #1b1830;
+  --paper: #fff6e4;
+  --gold: #ffd83a;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #55575f;
+  color: var(--paper);
+  font:
+    16px/1.6 Dot,
+    "Hiragino Kaku Gothic ProN",
+    sans-serif;
+  -webkit-font-smoothing: none;
+}
+#game {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+#stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+#view {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+/* 面が切りかわるとき */
+#flash.cut {
+  background: var(--ink);
+  opacity: 1 !important;
+}
+button {
+  font: inherit;
+  color: var(--paper);
+  background: #1b1830cc;
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 14px;
+  min-height: 44px;
+  min-width: 44px;
+  cursor: pointer;
+  touch-action: none;
+}
+button:hover {
+  background: #35305c;
+}
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.big {
+  color: var(--ink);
+  background: var(--gold);
+  font-size: 32px;
+  line-height: 1.2;
+  padding: 12px 36px 14px;
+  box-shadow: 0 5px 0 #b9801c;
+}
+.big:hover {
+  background: #ffe67a;
+}
+.big:active {
+  translate: 0 4px;
+  box-shadow: 0 1px 0 #b9801c;
+}
+kbd {
+  font: inherit;
+  display: inline-block;
+  min-width: 26px;
+  padding: 0 6px;
+  margin: 0 2px;
+  line-height: 24px;
+  text-align: center;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 3px;
+  box-shadow: 0 2px 0 #a89f8c;
+}
+/* ゲームパッドで遊んでいるときだけの、ボタンの名前 */
+.pad kbd[data-pad]::after {
+  content: attr(data-pad);
+  margin-left: 5px;
+  padding-left: 5px;
+  border-left: 1px solid #0006;
+}
+.padkeys,
+.pad .padkeys + .keys {
+  display: none;
+}
+.pad .padkeys {
+  display: block;
+}
+.keys .wake {
+  display: none;
+}
+.silent .keys .wake {
+  display: block;
+  margin: 2px 0 0;
+  color: var(--gold);
+}
+.pad .sheet :is(button, input):focus {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+.pad .sheet .big:focus {
+  outline-color: #fff;
+}
+
+/* 右上: かけら・音・休む */
+#top {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+/* 下の線は、目標の数まで、あとどれくらいか */
+#count {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 4px 10px;
+  border-radius: 4px;
+  background: #1b1830cc;
+}
+#count::after {
+  content: "";
+  position: absolute;
+  inset: auto 6px 4px;
+  height: 4px;
+  background: linear-gradient(90deg, var(--gold) var(--p, 0%), #ffffff38 0);
+}
+#count small {
+  align-self: end;
+  padding-bottom: 6px;
+  font-size: 16px;
+  line-height: 1;
+}
+/* 目標の数まで集めた */
+#count.done {
+  color: var(--ink);
+  background: var(--gold);
+}
+#count.done b {
+  color: var(--ink);
+}
+#count.done::after {
+  background: var(--ink);
+}
+/* この面の3つの宝。まだの宝は影だけ、前に見つけた宝は、うすい色 */
+#crowns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 4px;
+  background: #1b1830cc;
+}
+#crowns canvas {
+  width: 26px;
+  height: 20px;
+  image-rendering: pixelated;
+}
+:is(#crowns, .crowns) canvas:not(.got) {
+  filter: brightness(0) invert(1);
+  opacity: 0.22;
+}
+#crowns canvas.old:not(.got) {
+  filter: saturate(0.45) brightness(0.8);
+  opacity: 0.75;
+}
+#crowns .new {
+  animation: bump 0.5s;
+}
+.play #loud {
+  display: none;
+}
+#loud {
+  z-index: 2;
+}
+/* 音量のつまみ。右上のボタンの下と、休む画面に出る */
+#levels {
+  position: absolute;
+  z-index: 2;
+  top: 66px;
+  right: 14px;
+  padding: 10px 16px;
+  border-radius: 4px;
+  background: #1b1830f0;
+}
+.mixer {
+  display: grid;
+  gap: 4px;
+}
+#pause .mixer {
+  display: flex;
+  gap: 32px;
+}
+.mixer label {
+  display: grid;
+  grid-template-columns: 56px 180px 32px;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.mixer b {
+  font-weight: 400;
+  text-align: right;
+}
+#count canvas {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+#count b {
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1;
+  min-width: 34px;
+  text-align: right;
+  color: var(--gold);
+}
+#count.up b {
+  animation: bump 0.22s;
+}
+/* タイトルやえらぶ画面でも曲が流れるので、音のボタンはいつも押せるように */
+#mute {
+  z-index: 2;
+}
+
+/* 4人の声。どの子が歌っていて、技がたまっているか */
+#voices {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 6px;
+  border-radius: 4px;
+  background: #1b1830cc;
+  display: grid;
+  gap: 2px;
+}
+.voice {
+  --c: var(--paper);
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px 32px 64px 80px 36px auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 6px 0 7px;
+  background: none;
+  text-align: left;
+  color: var(--c);
+}
+.voice kbd {
+  margin: 0;
+}
+.pad .voice {
+  grid-template-columns: 58px 32px 64px 80px 36px auto;
+}
+/* 音のない城で、まだ会えていない声部 */
+.voice.blank {
+  color: #77738a;
+}
+.voice.blank kbd {
+  opacity: 0.5;
+}
+.voice.blank .face {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: #ffffff1c;
+}
+/* 全員が窓に入った声部。みんなが窓に入ると、キーで歌えるようになる */
+.voice.window:not(.open) kbd,
+.voice.window:not(.open) .face {
+  opacity: 0.5;
+}
+.voice.window.open .face {
+  border-radius: 4px;
+  background: #ffffff30;
+}
+.voice.lead kbd {
+  background: var(--c);
+}
+.voice .face {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.voice .wave {
+  width: 80px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+/* 技が使えるか。レッドは力のゲージ、ほかの子はその子の技の印 */
+.voice .skill {
+  display: flex;
+  justify-content: center;
+  gap: 1px;
+}
+.voice .skill i {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 2px;
+  transform-origin: left;
+  background: #b9b2d6;
+}
+.voice .skill:has(i) {
+  border-radius: 2px;
+  background: #ffffff2b;
+}
+.voice.full .skill i {
+  background: var(--gold);
+}
+.voice .skill canvas {
+  width: 12px;
+  height: 14px;
+  image-rendering: pixelated;
+  filter: grayscale(1) brightness(0.5);
+}
+.voice .skill canvas.on {
+  filter: none;
+}
+.voice .skill .mark {
+  margin: -4px 0;
+}
+.voice .skill .star.on {
+  filter: drop-shadow(0 0 5px #ffd83a);
+  animation: twinkle 1.5s ease-in-out infinite;
+}
+/* 同じ声部の、代われる子。先頭のキーをもう一度押すと、左はしの子に代わる */
+.voice .pals {
+  display: flex;
+  gap: 2px;
+  min-width: 26px;
+}
+.voice .pals canvas {
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  opacity: 0.55;
+}
+.voice .pals canvas.on {
+  opacity: 1;
+}
+.voice.lead .pals canvas:first-child {
+  opacity: 1;
+  background: #ffffff30;
+}
+.voice.new .face {
+  animation: bump 0.4s;
+}
+.voice.lead {
+  background: #ffffff24;
+}
+.voice.lead::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  background: var(--c);
+}
+.voice.gone {
+  color: #9a96ab;
+}
+.voice.gone .face {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+/* 音をすいこむ雪の中では、技が出ない */
+#voices.mute .skill > * {
+  opacity: 0.22;
+  filter: grayscale(1);
+}
+.voice.gone .skill {
+  visibility: hidden;
+}
+.voice.no {
+  animation: shake 0.3s;
+}
+/* ホワイトからもらった守り */
+.ward {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 3px 40px;
+  color: #cfe8ff;
+}
+.ward.up {
+  animation: bump 0.4s;
+}
+.ward canvas {
+  width: 22px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
+/* 立て札の言葉 */
+#sign {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(480px, 100% - 760px);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 18px 11px 12px;
+  border-radius: 4px;
+  word-break: keep-all;
+  color: var(--ink);
+  background: var(--paper);
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    translate 0.15s;
+  pointer-events: none;
+}
+#sign.on {
+  opacity: 1;
+  translate: -50% 4px;
+}
+/* 休んでいる間は、かくす */
+#stage:has(~ #pause:not([hidden])) #sign {
+  opacity: 0;
+}
+#sign canvas {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+#sign.plain canvas {
+  display: none;
+}
+#sign.plain {
+  padding-left: 18px;
+}
+#sign span {
+  display: inline-block;
+}
+#sign kbd {
+  margin-right: 5px;
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: 0 2px 0 #6a6488;
+}
+
+/* タイトルなどの大きな画面 */
+.sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  text-align: center;
+}
+.dim {
+  background: #1b1830b8;
+}
+h2 {
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+/* 休む画面: 目標、ボタン、音量、先頭に出せる子の技 */
+#about {
+  z-index: 3;
+  gap: 12px;
+  background: #1b1830f2;
+}
+#about dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 6px 20px;
+  margin: 6px 0 10px;
+}
+#about dt {
+  text-align: right;
+  color: #cfc8e6;
+}
+#about dd {
+  margin: 0;
+  text-align: left;
+}
+#about .big {
+  margin-top: 10px;
+}
+#pause {
+  z-index: 3;
+  justify-content: safe center;
+  gap: 14px;
+  overflow-y: auto;
+  background: #1b1830e0;
+}
+#pause .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+#pause .row button:not(.big) {
+  background: #ffffff1f;
+}
+#pause .row button:not(.big):hover {
+  background: #ffffff3d;
+}
+#pause .aim span + span {
+  margin-left: 24px;
+}
+#pause .aim b {
+  font-weight: 400;
+  color: var(--gold);
+}
+#pause h3 {
+  margin-top: 6px;
+  font-weight: 400;
+  font-size: 16px;
+  color: #cfc8e6;
+}
+.book {
+  width: min(1220px, 100%);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  text-align: left;
+  word-break: auto-phrase;
+}
+.book h4 {
+  margin-bottom: 6px;
+  font-weight: 400;
+}
+.book > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.book > div > p {
+  color: #8f89ac;
+}
+.book .who {
+  --c: var(--paper);
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  align-items: center;
+  gap: 0 8px;
+  padding: 6px 10px 7px;
+  line-height: 1.45;
+  border-radius: 4px;
+  background: #ffffff12;
+}
+.book .on {
+  outline: 2px solid var(--c);
+}
+.book canvas {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.book b {
+  font-weight: 400;
+  color: var(--c);
+}
+.book :is(.who span, .who p) {
+  grid-column: 1 / -1;
+}
+.book .who p {
+  color: #b9b2d6;
+}
+/* 泡に入った4人がかくれないように、下に出す */
+#over {
+  justify-content: flex-end;
+  padding-bottom: 5vh;
+}
+#over h2 {
+  padding: 10px 24px;
+  background: #1b1830cc;
+  border-radius: 4px;
+}
+#title {
+  justify-content: space-between;
+  padding: 5vh 16px 4vh;
+}
+#title h1 {
+  --u: clamp(44px, 13vmin, 112px);
+  display: flex;
+  font-weight: 400;
+  font-size: var(--u);
+  line-height: 1;
+  padding: calc(var(--u) * 0.34) calc(var(--u) * 0.5);
+  background: repeating-linear-gradient(#fff6e4 0 3px, #0000 3px calc(var(--u) * 0.3)) 0 calc(var(--u) * 0.24) / 100%
+    calc(var(--u) * 1.2 + 3px) no-repeat;
+}
+#title h1 span {
+  margin: 0 0.04em;
+  text-shadow:
+    4px 0 var(--ink),
+    -4px 0 var(--ink),
+    0 4px var(--ink),
+    0 -4px var(--ink),
+    4px 4px var(--ink),
+    -4px 4px var(--ink),
+    4px -4px var(--ink),
+    -4px -4px var(--ink),
+    0 8px var(--ink),
+    4px 8px var(--ink),
+    -4px 8px var(--ink);
+  color: #565a72;
+  transition: color 0.25s;
+}
+/* 題の文字は、その声が舞台に加わったときに、色がつく(十=バス、人十=テナー、音=アルト、色=ソプラノ) */
+#title h1 .on {
+  color: var(--c);
+  animation:
+    light 0.45s ease-out,
+    sway 2.4s ease-in-out 0.45s infinite;
+}
+/* 宝をぜんぶ見つけたあとの、金色の題 */
+#title.golden h1 .on {
+  --c: #ffd83a;
+  text-shadow:
+    0 -2px #fff6c0,
+    4px 0 #7a3c10,
+    -4px 0 #7a3c10,
+    0 4px #7a3c10,
+    0 -4px #7a3c10,
+    4px 4px #7a3c10,
+    -4px 4px #7a3c10,
+    4px -4px #7a3c10,
+    -4px -4px #7a3c10,
+    0 8px #4a2408,
+    4px 8px #4a2408,
+    -4px 8px #4a2408;
+}
+#title h1 span:nth-child(1) {
+  --c: #e39bbd;
+  translate: 0 0.16em;
+}
+#title h1 span:nth-child(2) {
+  --c: #c9d2ea;
+  translate: 0 -0.05em;
+}
+#title h1 span:nth-child(3) {
+  --c: #fff;
+  translate: 0 0.1em;
+}
+#title h1 span:nth-child(4) {
+  --c: #58d08c;
+  translate: 0 -0.16em;
+}
+#title h1 span:nth-child(5) {
+  --c: #ff6a5c;
+  translate: 0 0.02em;
+}
+/* 歌っている子の足もとの、声部の名前 */
+.singer {
+  --c: var(--paper);
+  position: absolute;
+  translate: -50% 10px;
+  padding: 2px 10px 2px 4px;
+  white-space: nowrap;
+  color: var(--c);
+  background: #1b1830d9;
+  border-radius: 4px;
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.2s,
+    scale 0.2s;
+}
+.singer kbd {
+  background: var(--c);
+}
+.singer.on {
+  opacity: 1;
+  scale: 1;
+}
+#title .kana {
+  margin-top: -18px;
+  padding: 2px 14px;
+  background: var(--ink);
+  border-radius: 3px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+/* 幕が上がったら、舞台がよく見えるように */
+#title.up .lead {
+  position: absolute;
+  bottom: 100%;
+  margin-bottom: 14px;
+  width: max-content;
+  max-width: 100vw;
+}
+#title.up :is(.lead, .trial) {
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.sheet .foot {
+  position: relative;
+  margin-top: auto;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.lead,
+.keys {
+  padding: 6px 16px;
+  border-radius: 4px;
+  background: #1b1830cc;
+}
+:is(.lead, .keys, .tail, h2) span {
+  display: inline-block;
+}
+.keys span + span {
+  margin-left: 10px;
+}
+#title .trial {
+  margin-top: -8px;
+  padding: 0 10px;
+  border-radius: 3px;
+  background: #1b1830cc;
+  color: #cfc8e6;
+}
+#start {
+  min-width: 300px;
+}
+#start:disabled {
+  font-size: 20px;
+  padding-block: 18px;
+  background: #b9a878;
+}
+.big.wait {
+  background: linear-gradient(90deg, var(--gold) var(--p, 0%), #b9a878 0);
+}
+
+/* 面をえらぶ */
+#select {
+  padding: 12px 16px 16px;
+  gap: 8px;
+  justify-content: flex-start;
+}
+.exits {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  gap: 8px;
+}
+/* 題の字にかからないように、縦にならべる */
+#title .exits {
+  flex-direction: column;
+  align-items: flex-start;
+}
+:is(#select, #juke) h2 {
+  font-size: 24px;
+  padding: 2px 16px;
+  border-radius: 4px;
+  background: #1b1830cc;
+}
+.cards {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px; /* 右はしの札が、上のボタンにかからないように */
+}
+.stage {
+  --w: min(288px, (100vw - 214px) / 8);
+  width: calc(var(--w) + 12px);
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  color: #b9b2d6;
+  background: #1b1830e0;
+  outline: 0 solid var(--gold);
+}
+.stage canvas {
+  width: var(--w);
+  height: calc(var(--w) * 38 / 96);
+  image-rendering: pixelated;
+  border-radius: 2px;
+  filter: brightness(0.6) saturate(0.5);
+}
+.stage b {
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.4;
+  padding: 0 4px;
+  word-break: keep-all;
+}
+.stage b i {
+  font-style: normal;
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: 8px;
+  text-align: center;
+  color: var(--ink);
+  background: #b9b2d6;
+  border-radius: 3px;
+}
+.stage span {
+  padding: 0 4px;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.stage small {
+  font-size: inherit;
+}
+.stage.on {
+  color: var(--paper);
+  outline-width: 4px;
+}
+.stage.on b i {
+  background: var(--gold);
+}
+.stage.on span {
+  color: var(--gold);
+}
+.stage.on canvas {
+  filter: none;
+}
+.stage {
+  position: relative;
+  align-content: start;
+}
+/* 見つけた宝 */
+.stage .crowns {
+  display: flex;
+  gap: 4px;
+  padding: 2px 4px 3px;
+}
+.stage .crowns canvas {
+  width: 26px;
+  height: 20px;
+  border-radius: 0;
+}
+.stage .crowns .got {
+  filter: none;
+}
+/* まだ開いていない面・曲・エンディング。絵は影だけにして、かぎをかける */
+.stage.shut {
+  cursor: default;
+  color: #8f89ac;
+}
+.stage.shut:hover {
+  background: #1b1830e0;
+}
+.stage.shut canvas:first-child {
+  filter: grayscale(1) brightness(0.28);
+}
+.stage .lock {
+  position: absolute;
+  top: calc(6px + var(--w) * 19 / 96);
+  left: 50%;
+  translate: -50% -50%;
+  width: 33px;
+  height: 39px;
+  filter: none;
+}
+.stage.no,
+.exits .no,
+#juke .songs .no {
+  animation: shake 0.3s;
+}
+.exits .shut {
+  color: #8f89ac;
+}
+#juke .songs .lock {
+  display: none;
+}
+/* オルゴールのボタン。まだ聴けないうちは、かぎをつける */
+#juke .orgel .lock {
+  display: none;
+  width: 11px;
+  height: 13px;
+  margin-right: 6px;
+  image-rendering: pixelated;
+}
+#juke .orgel.shut .lock {
+  display: inline-block;
+}
+#juke .orgel.shut {
+  color: #b9b2d6;
+}
+#juke .songs .shut {
+  cursor: default;
+  color: #8f89ac;
+}
+#juke .songs .shut .lock {
+  display: inline-block;
+  width: 22px;
+  height: 26px;
+  margin: 0 8px 0 4px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+#juke .songs .shut kbd {
+  display: none;
+}
+.member {
+  --c: var(--paper);
+  position: absolute;
+  translate: -50% 10px;
+  width: 158px;
+  padding: 6px 6px 7px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1px;
+  min-height: 0;
+  line-height: 1.4;
+  border-radius: 4px;
+  background: #1b1830d9;
+}
+.member b {
+  font-weight: 400;
+  font-size: 20px;
+  color: var(--c);
+}
+.member .can {
+  color: #cfc8e6;
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+.member .swap {
+  margin-top: 4px;
+  padding: 0 12px;
+  border-radius: 3px;
+  color: var(--ink);
+  background: var(--paper);
+}
+button.member:hover .swap {
+  background: var(--gold);
+}
+/* ジュークボックス: 上に10の曲、まん中は舞台(子を押せる)、下に10人のつまみ */
+#juke {
+  padding: 12px 12px 12px;
+  gap: 10px;
+  justify-content: flex-start;
+}
+#juke.aim {
+  cursor: pointer;
+}
+/* 題と、舞台の子を押せることの案内 */
+.top {
+  max-width: calc(100% - 340px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+}
+.top p {
+  padding: 5px 14px;
+  border-radius: 4px;
+  background: #1b1830cc;
+}
+/* 指している子の頭の上に出る札 */
+.tag {
+  position: absolute;
+  translate: -50% -100%;
+  padding: 0 10px;
+  line-height: 30px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #a89f8c;
+  pointer-events: none;
+}
+.tag kbd {
+  margin-right: 0;
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: none;
+}
+#juke button {
+  min-height: 30px;
+  min-width: 0;
+  padding: 2px 10px;
+  line-height: 24px;
+  white-space: nowrap;
+  background: #ffffff1c;
+}
+#juke button:hover {
+  background: #ffffff3d;
+}
+#juke button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--gold);
+}
+#juke .exits button {
+  min-height: 44px;
+  padding: 8px 14px;
+  background: #1b1830cc;
+}
+.songs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+#juke .songs {
+  max-width: 900px; /* 5つずつ、2列 */
+}
+#juke .songs button {
+  min-height: 38px;
+  padding: 4px 14px 4px 6px;
+  background: #1b1830e0;
+}
+#juke .songs button:hover {
+  background: #35305c;
+}
+#juke .songs button[aria-pressed="true"] {
+  background: var(--gold);
+}
+.songs kbd {
+  margin-right: 8px;
+}
+/* 昼と夜のある曲。えらんでいる間だけ、両わきに三角が出て、昼か夜かを書く */
+.pair {
+  display: flex;
+  border-radius: 4px;
+}
+.pair.on {
+  background: var(--gold);
+}
+.pair.on.night {
+  background: #a9b8ff;
+}
+#juke .pair.on button {
+  background: none;
+}
+#juke .pair.on > button:not(.tri) {
+  padding-inline: 2px;
+}
+#juke .pair:not(.on) .tri,
+.pair:not(.on) .when {
+  display: none;
+}
+.pair .when {
+  margin-left: 8px;
+  padding: 2px 6px;
+  font-style: normal;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 3px;
+}
+#juke .pair .tri {
+  position: relative;
+  width: 34px;
+  padding: 0;
+}
+.pair .tri::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 12px;
+  height: 16px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.tri.l::before {
+  rotate: 180deg;
+}
+.tri:hover::before {
+  scale: 1.35;
+}
+#juke .foot {
+  max-width: 100%;
+  padding: 8px 10px 10px;
+  gap: 8px;
+  border-radius: 6px;
+  background: #1b1830e8;
+}
+.desk {
+  display: flex;
+  justify-content: safe center;
+  gap: 12px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.desk .group {
+  display: grid;
+  gap: 4px;
+}
+.group .head {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+#juke .next {
+  color: #cfc8e6;
+  background: none;
+}
+#juke .next:hover {
+  background: #ffffff24;
+}
+.group .row {
+  display: flex;
+  gap: 4px;
+}
+.strip {
+  --w: clamp(78px, (100vw - 110px) / 10, 104px);
+  --c: var(--paper);
+  width: var(--w);
+  padding: 4px 4px 5px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 3px;
+  border-radius: 4px;
+  background: #ffffff12;
+  color: var(--c);
+}
+/* 前に出ている子の札は、ふちと上のボタンが、その子の色になる */
+.strip.front {
+  background: #ffffff26;
+  outline: 2px solid var(--c);
+}
+#juke .who {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 1px 0;
+  color: var(--paper);
+}
+#juke .who[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--c);
+}
+.who canvas {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.who b {
+  font-weight: 400;
+}
+#juke .strip button {
+  padding-inline: 0;
+}
+.strip .who,
+.strip .name,
+.strip .wave,
+.strip .vol {
+  grid-column: 1 / -1;
+}
+.strip .name {
+  line-height: 1.2;
+}
+.strip .wave {
+  width: min(76px, 100%);
+  height: 20px;
+  margin: auto;
+  image-rendering: pixelated;
+}
+.strip.off {
+  color: #9a96ab;
+}
+.strip.off .who canvas {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.strip.wait .wave {
+  animation: wait 1s ease-in-out infinite alternate;
+}
+/* つまみ。左はしから今の所までに、色がつく */
+input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: linear-gradient(90deg, var(--c, var(--gold)) var(--v, 0%), #ffffff33 0) center / 100% 6px no-repeat;
+  cursor: pointer;
+  touch-action: none;
+}
+input::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 18px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+}
+input::-moz-range-thumb {
+  width: 6px;
+  height: 14px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+}
+.strip.off .vol {
+  --c: #77738a;
+}
+.deck {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.deck .seek {
+  flex: 1;
+  min-width: 80px;
+}
+.deck .at,
+.deck .len {
+  min-width: 38px;
+}
+/* 流す・とめるの印は、四角と三角でかく */
+#juke .play {
+  position: relative;
+  width: 44px;
+  height: 34px;
+  background: var(--gold);
+}
+.play::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 14px;
+  height: 18px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.play.on::before {
+  clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%);
+}
+/* 昼と夜の切りかえ。今の調子のほうが光る */
+#juke .side {
+  display: flex;
+  padding: 0;
+}
+#juke .side[hidden] {
+  display: none;
+}
+.side i {
+  padding: 3px 9px;
+  font-style: normal;
+  border-radius: inherit;
+}
+.side:not(.night) i:first-child {
+  color: var(--ink);
+  background: var(--gold);
+}
+.side.night i:last-child {
+  color: var(--ink);
+  background: #a9b8ff;
+}
+.side.wait i {
+  opacity: 0.55;
+}
+
+/* エンディング: 上に場所の名前、下にソロの子の名前とひとこと。おわると、大きな字とボタン */
+#ending {
+  justify-content: flex-end;
+  padding: 0 16px 4vh;
+  overflow: hidden;
+}
+#ending > :not(.wipe) {
+  z-index: 1;
+}
+.wipe {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.wipe i {
+  flex: 1;
+  margin-bottom: -1px; /* 帯のすきまを、あけない */
+}
+#opening {
+  justify-content: flex-end;
+  padding: 0 16px 6vh;
+}
+/* はじまりとおわりの、暗い幕 */
+#opening::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #100e1c;
+  opacity: var(--dim, 1);
+  pointer-events: none;
+}
+#ending .load {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 10px 28px;
+  font-size: 24px;
+  border-radius: 4px;
+  background: var(--ink);
+  white-space: nowrap;
+}
+#ending .exits {
+  transition: opacity 0.4s;
+}
+#ending.idle {
+  cursor: none;
+}
+#ending.idle .exits:not(:focus-within),
+#game:has(#ending.idle:not([hidden])) :is(#loud, #mute):not(:focus-visible) {
+  opacity: 0;
+}
+.place,
+.words p,
+#ending .keys {
+  opacity: 0;
+  transition:
+    opacity 0.35s,
+    translate 0.35s;
+}
+.place {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  translate: -50% -16px;
+  padding: 5px 18px 6px 8px;
+  font-size: clamp(20px, 3.2vmin, 40px);
+  border-radius: 4px;
+  white-space: nowrap;
+  background: #1b1830cc;
+}
+.place i {
+  font-style: normal;
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: 10px;
+  color: var(--ink);
+  background: var(--gold);
+  border-radius: 3px;
+}
+.place.on {
+  opacity: 1;
+  translate: -50% 0;
+}
+.words {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.words .name {
+  --c: var(--paper);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 2px 16px 3px 20px;
+  border-radius: 4px;
+  background: #1b1830cc;
+  translate: 0 12px;
+}
+/* 「おわり」は、題の字と同じように、ふちどりで */
+.fin span {
+  line-height: 1.1;
+  text-shadow:
+    3px 0 var(--ink),
+    -3px 0 var(--ink),
+    0 3px var(--ink),
+    0 -3px var(--ink),
+    3px 3px var(--ink),
+    -3px 3px var(--ink),
+    3px -3px var(--ink),
+    -3px -3px var(--ink),
+    0 6px var(--ink),
+    3px 6px var(--ink),
+    -3px 6px var(--ink);
+}
+.words .name b {
+  font-weight: 400;
+  font-size: clamp(28px, 5.4vmin, 64px);
+  line-height: 1.2;
+  color: var(--c);
+}
+.words .name span {
+  padding: 1px 12px;
+  font-size: clamp(16px, 2.7vmin, 34px);
+  color: var(--ink);
+  background: var(--c);
+  border-radius: 3px;
+}
+.words .say {
+  padding: 5px 20px 6px;
+  font-size: clamp(20px, 3.5vmin, 46px);
+  line-height: 1.45;
+  text-wrap: balance;
+  word-break: keep-all;
+  border-radius: 4px;
+  background: #1b1830cc;
+}
+.words .say span {
+  display: inline-block;
+}
+.words p.on {
+  opacity: 1;
+  translate: 0 0;
+}
+/* 操作の案内。はじめの場面と、マウスを動かしたあとだけ */
+#ending .keys {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 250px);
+  pointer-events: none;
+}
+#ending .keys.on {
+  opacity: 1;
+}
+.fin {
+  position: absolute;
+  top: 9vh;
+  display: flex;
+  gap: 0.12em;
+  font-size: clamp(56px, 14vmin, 128px);
+  line-height: 1;
+}
+.fin span {
+  opacity: 0;
+  scale: 0.4;
+  transition:
+    opacity 0.3s,
+    scale 0.45s cubic-bezier(0.2, 1.7, 0.5, 1);
+}
+.fin.on span {
+  opacity: 1;
+  scale: 1;
+}
+.fin span:nth-child(1) {
+  color: #ff8a7c;
+}
+.fin span:nth-child(2) {
+  color: var(--gold);
+  transition-delay: 0.3s;
+}
+.fin span:nth-child(3) {
+  color: #8fd0ff;
+  transition-delay: 0.6s;
+}
+#ending .foot {
+  margin-top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  animation: rise 0.6s ease-out;
+}
+#ending.done .words {
+  display: none;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
+#result {
+  justify-content: flex-start;
+  padding-top: 3vh;
+}
+.card {
+  width: min(720px, 100%);
+  padding: 16px 20px 22px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  border-radius: 6px;
+  background: #1b1830e0;
+  animation: drop 0.35s ease-out;
+}
+.card h2 {
+  font-size: 24px;
+}
+.card .head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.card .pair {
+  display: flex;
+}
+.card .pair canvas {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+/* 10人の顔は、題の上に、少し重ねて並べる */
+.card .head:has(.ten) {
+  flex-direction: column;
+  gap: 4px;
+}
+.card .pair.ten {
+  max-width: 100%;
+  padding: 0 7px;
+}
+.card .pair.ten canvas {
+  flex: 0 1 64px;
+  min-width: 0;
+  height: auto;
+  margin: 0 -7px;
+}
+.card .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+.card .row button:not(.big) {
+  background: #ffffff1f;
+}
+.card .row button:not(.big):hover {
+  background: #ffffff3d;
+}
+.tail {
+  color: #cfc8e6;
+}
+.tail:empty {
+  display: none;
+}
+.stars {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 10px;
+}
+.stars li {
+  width: 150px;
+  padding: 8px 4px 8px;
+  display: grid;
+  align-content: start;
+  border-radius: 4px;
+  background: #ffffff14;
+  color: #a49fbd;
+  line-height: 1.35;
+}
+.stars canvas {
+  display: block;
+  margin: 0 auto 6px;
+  width: 44px;
+  height: 44px;
+  image-rendering: pixelated;
+  filter: grayscale(1) brightness(0.55);
+}
+.stars .got {
+  color: var(--gold);
+  background: #ffd83a24;
+}
+.stars .got canvas {
+  filter: none;
+}
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 22px;
+}
+dl div {
+  display: flex;
+  gap: 8px;
+}
+dt {
+  color: #b9b2d6;
+}
+dd b {
+  font-weight: 400;
+  color: var(--gold);
+}
+#broken {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  background: var(--ink);
+  text-align: center;
+}
+
+/* 指で遊ぶときのボタン */
+#move,
+#jump {
+  display: none;
+}
+#jump {
+  font-size: 20px;
+}
+.touch.play #move,
+.touch.play #jump {
+  display: block;
+}
+.touch .keys {
+  display: none;
+}
+#game:not(.play) :is(#sign, #voices, #count, #crowns, #stop) {
+  visibility: hidden;
+}
+#move {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 184px;
+  height: 92px;
+}
+#move i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 88px;
+  border-radius: 10px;
+  background: #1b1830a8;
+}
+#move .l {
+  left: 0;
+}
+#move .r {
+  right: 0;
+}
+#move i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 26px;
+  height: 34px;
+  background: var(--paper);
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+#move .r::after {
+  clip-path: polygon(0 0, 0 100%, 100% 50%);
+}
+#move i.on {
+  background: var(--gold);
+}
+#move i.on::after {
+  background: var(--ink);
+}
+#jump {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 104px;
+  height: 104px;
+  border-radius: 52px;
+  padding: 0;
+  color: var(--ink);
+  background: #ffd83ae6;
+}
+#jump.on {
+  background: #fff2b0;
+}
+.touch #voices {
+  top: auto;
+  left: auto;
+  right: 130px;
+  bottom: 14px;
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  background: none;
+}
+.touch .voice {
+  grid-template: "f" 40px "w" 16px "s" 6px / 1fr;
+  justify-items: center;
+  gap: 3px;
+  width: 66px;
+  padding: 5px 5px 7px;
+  border-radius: 8px;
+  background: #1b1830c4;
+}
+.touch .voice .name,
+.touch .voice .pals,
+.touch .voice kbd {
+  display: none;
+}
+.touch .voice .face {
+  width: 40px;
+  height: 40px;
+}
+.touch .voice .wave {
+  width: 56px;
+  height: 16px;
+}
+.touch .voice .skill {
+  width: 52px;
+  height: 6px;
+}
+.touch .voice.lead {
+  background: #4a447a;
+}
+.touch .voice.lead::before {
+  left: 8px;
+  right: 8px;
+  width: auto;
+  top: 0;
+  bottom: auto;
+  height: 4px;
+}
+.touch #sign {
+  left: 14px;
+  translate: 0 0;
+  max-width: min(560px, 100% - 290px);
+}
+.touch #sign.on {
+  translate: 0 4px;
+}
+/* 縦に持ったとき: 上に画面、下にボタン */
+@media (max-aspect-ratio: 1/1) {
+  .touch #sign {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    top: 74px;
+  }
+  .touch.play {
+    background: #2a2547;
+  }
+  .touch.play #stage {
+    bottom: 296px;
+  }
+  .touch #voices {
+    left: 12px;
+    right: 12px;
+    bottom: 190px;
+  }
+  .touch .voice {
+    flex: 1;
+    width: auto;
+  }
+  .touch .voice .wave {
+    width: 64px;
+  }
+  #move {
+    left: 12px;
+    bottom: 34px;
+    width: 208px;
+    height: 124px;
+  }
+  #move i {
+    width: 100px;
+  }
+  #jump {
+    right: 16px;
+    bottom: 34px;
+    width: 124px;
+    height: 124px;
+    border-radius: 62px;
+  }
+  .stars {
+    gap: 6px;
+  }
+  .stars li {
+    width: 104px;
+  }
+  #title .kana {
+    margin-top: -10px;
+  }
+  #title h1 {
+    --u: clamp(44px, 15vmin, 112px);
+  }
+  .keys {
+    line-height: 2;
+  }
+}
+/* 横に余りがないときは、立て札の言葉を下に出す(上では、4人の声の欄に重なる) */
+@media (max-width: 1180px) {
+  #game:not(.touch) #sign {
+    top: auto;
+    bottom: 18px;
+    max-width: min(560px, 100% - 28px);
+  }
+}
+@media (max-width: 1300px) {
+  #game:has(.pals canvas):not(.touch) #sign {
+    top: auto;
+    bottom: 18px;
+    max-width: min(560px, 100% - 28px);
+  }
+}
+@media (max-width: 640px) {
+  #game:not(.touch) #voices {
+    top: 68px;
+  }
+}
+@media (max-width: 420px) {
+  .big {
+    font-size: 28px;
+    padding-inline: 24px;
+  }
+  .card h2,
+  #over h2 {
+    font-size: 20px;
+  }
+}
+@media (max-height: 480px) {
+  .member .can {
+    display: none;
+  }
+  .card {
+    gap: 6px;
+    padding: 8px 16px 12px;
+  }
+  .card h2 {
+    font-size: 20px;
+  }
+  .stars li {
+    padding: 4px;
+  }
+  .stars canvas {
+    width: 28px;
+    height: 28px;
+    margin-bottom: 2px;
+  }
+  .big {
+    font-size: 24px;
+    padding: 8px 28px 9px;
+  }
+  #title {
+    padding: 10px 16px;
+    gap: 10px;
+  }
+  .sheet .foot {
+    gap: 8px;
+  }
+  .lead {
+    padding: 2px 14px;
+  }
+}
+@media (max-height: 600px) and (max-aspect-ratio: 1/1) {
+  .touch.play #stage {
+    bottom: 236px;
+  }
+  .touch #voices {
+    bottom: 142px;
+  }
+  #move,
+  #jump {
+    bottom: 12px;
+  }
+}
+/* 面の札の名前が、1行におさまるように */
+@media (max-width: 1540px) {
+  .stage b {
+    font-size: 16px;
+  }
+  .stage b i {
+    margin-right: 5px;
+  }
+}
+/* 細い画面では、面の札の絵を小さくして、名前を横に置く */
+@media (max-width: 660px) {
+  .stage {
+    width: auto;
+    grid-template-columns: var(--w) auto;
+    align-items: center;
+    column-gap: 8px;
+  }
+}
+/* 低い画面でも、8つの面の札が、絵を上にして、同じ幅で横に並びきるように。番号は、絵のすみに重ねる */
+@media (max-height: 700px) and (min-width: 661px) {
+  .cards {
+    width: 100%;
+    justify-content: center;
+  }
+  .stage {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 212px;
+    position: relative;
+    grid-template-columns: 100%;
+    align-content: start;
+    padding: 4px;
+  }
+  .stage canvas {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 96 / 38;
+    object-fit: cover;
+  }
+  .stage b {
+    font-size: 16px;
+  }
+  .stage b i {
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    margin: 0;
+  }
+  .stage b,
+  .stage span {
+    padding: 0 1px;
+  }
+  .stage span {
+    letter-spacing: -0.5px;
+  }
+}
+/* 札の1行に8文字入るように、せまいときは字を小さく */
+@media (max-height: 700px) and (min-width: 661px) and (max-width: 1190px) {
+  .stage span {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
+@media (max-height: 700px) and (min-width: 661px) and (max-width: 1080px) {
+  .stage span {
+    font-size: 12px;
+  }
+}
+/* もっと低いときは、下の4人の頭にかからないように、絵を低くして、時間をはぶく */
+@media (max-height: 640px) and (min-width: 661px) {
+  .stage canvas {
+    aspect-ratio: 96 / 30;
+  }
+  .stage small {
+    display: none;
+  }
+}
+@media (max-height: 560px) {
+  .cards {
+    margin-top: 4px;
+  }
+  #title.up .kana {
+    opacity: 0;
+  }
+}
+@media (max-height: 560px) and (max-width: 1180px) {
+  .stage span {
+    display: none;
+  }
+}
+/* せまいときは、左上のボタンに重なるので、題をはぶく */
+@media (max-width: 1010px) {
+  #select h2 {
+    visibility: hidden;
+  }
+}
+/* せまい窓では、ジュークボックスのつまみをつめる。高さがあれば、声部を2つずつ、2段に */
+@media (max-width: 980px) {
+  .who canvas {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-width: 890px) and (min-height: 600px) {
+  .desk:has(.group) {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: center;
+  }
+}
+@media (max-width: 760px) {
+  .songs kbd,
+  .strip .wave {
+    display: none;
+  }
+  #juke .songs {
+    gap: 4px;
+  }
+  #juke .songs button {
+    padding-inline: 10px;
+  }
+  .deck {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .deck .seek {
+    flex-basis: calc(100% - 160px);
+  }
+}
+@media (max-width: 660px) {
+  .top h2 {
+    display: none;
+  }
+  .cards {
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 54px;
+  }
+  #select h2,
+  .stage span,
+  .member .can {
+    display: none;
+  }
+  .stage {
+    --w: 80px;
+    padding: 3px 6px;
+  }
+  .stage b {
+    display: block;
+  }
+  .stage b i {
+    margin-right: 6px;
+  }
+  .member {
+    width: 23vw;
+  }
+}
+@keyframes wait {
+  from {
+    opacity: 0.3;
+  }
+}
+@keyframes twinkle {
+  50% {
+    scale: 1.15;
+  }
+}
+@keyframes bump {
+  40% {
+    scale: 1.35;
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    translate: -5px 0;
+  }
+  40%,
+  80% {
+    translate: 5px 0;
+  }
+}
+@keyframes light {
+  30% {
+    scale: 1.35;
+    color: #fff;
+  }
+}
+@keyframes sway {
+  50% {
+    transform: translateY(-0.05em);
+  }
+}
+@keyframes drop {
+  from {
+    translate: 0 -30px;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

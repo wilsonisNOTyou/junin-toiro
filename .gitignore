@@ -1,0 +1,6 @@
+# 手もとだけに置くもの
+private/
+
+*.wav
+.DS_Store
+node_modules/

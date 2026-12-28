@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>十人十音色</title>
+<meta name="description" content="横スクロールのアクションゲーム「十人十音色(じゅうにんといろ)」。全8面。色と音が消えた世界を、4人の合唱隊で進む。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="game">
+  <div id="stage">
+    <canvas id="view"></canvas>
+    <div id="flash"></div>
+    <div id="top">
+      <div id="count" aria-label="かけらの数"><canvas width="16" height="16"></canvas><b>0</b><small></small></div>
+      <div id="crowns" aria-label="この面の宝"></div>
+      <button id="loud" type="button" aria-expanded="false">音量</button>
+      <button id="mute" type="button" data-do="mute">音 入</button>
+      <button id="stop" type="button" data-do="pause">休む</button>
+    </div>
+    <div id="levels" class="mixer" hidden></div>
+    <div id="sign" role="status"><canvas width="64" height="64"></canvas><p></p></div>
+  </div>
+  <div id="voices"></div>
+  <div id="move" aria-hidden="true"><i class="l"></i><i class="r"></i></div>
+  <button id="jump" type="button" tabindex="-1">ジャンプ</button>
+
+  <section id="title" class="sheet">
+    <div class="exits"><button type="button" data-do="juke">♪ ジュークボックス</button> <button id="story" type="button" data-do="opening" hidden>はじまりの話</button> <button type="button" data-do="about">この作品について</button></div>
+    <h1 aria-label="十人十音色"><span>十</span><span>人</span><span>十</span><span>音</span><span>色</span></h1>
+    <p class="kana">じゅうにんといろ</p>
+    <p class="trial">全8面とエンディング</p>
+    <div class="singers" aria-hidden="true"></div>
+    <div class="foot">
+      <p class="lead"><span>色と音が消えた世界を、</span><span>4人の合唱隊で進もう。</span><br><span>歌いながら通ったところに、</span><span>色がもどる。</span></p>
+      <button id="start" class="big" type="button" data-do="start" data-label="幕を上げる" disabled>読みこみ中…</button>
+      <p class="keys padkeys"><span><kbd>十字キー</kbd> あるく</span> <span><kbd>A</kbd> ジャンプ</span> <span><kbd>LB</kbd><kbd>LT</kbd><kbd>RB</kbd><kbd>RT</kbd> ソプラノ・アルト・テナー・バスを先頭に</span> <span><kbd>START</kbd> 休む</span><span class="wake">音を出すには、はじめに一度だけ、画面をクリックするか、キーを押してください</span></p>
+      <p class="keys"><span><kbd>←</kbd><kbd>→</kbd> あるく</span> <span><kbd>スペース</kbd> ジャンプ</span> <span><kbd>S</kbd><kbd>A</kbd><kbd>T</kbd><kbd>B</kbd> 先頭を入れかえる</span> <span><kbd>1</kbd>〜<kbd>8</kbd> 面をえらぶ</span></p>
+    </div>
+  </section>
+
+  <section id="select" class="sheet" hidden>
+    <div class="exits"><button type="button" data-do="home">タイトルへ</button> <button type="button" data-do="juke">♪ ジュークボックス</button> <button type="button" data-do="ending">エンディング</button></div>
+    <h2>面をえらぶ</h2>
+    <div class="cards"></div>
+    <div class="team"></div>
+    <div class="foot">
+      <button id="go" class="big" type="button" data-do="go" data-label="この4人ではじめる">この4人ではじめる</button>
+      <p class="keys padkeys"><span><kbd>←</kbd><kbd>→</kbd> 面</span> <span><kbd>LB</kbd><kbd>LT</kbd><kbd>RB</kbd><kbd>RT</kbd> 子を代える</span> <span><kbd>↓</kbd><kbd>↑</kbd> ボタンをえらぶ</span> <span><kbd>START</kbd> はじめる</span></p>
+      <p class="keys"><span><kbd>1</kbd>〜<kbd>8</kbd> 面</span> <span><kbd>9</kbd> エンディング</span> <span class="hand"><kbd>S</kbd><kbd>T</kbd> 子を代える</span> <span><kbd>スペース</kbd> はじめる</span></p>
+    </div>
+  </section>
+
+  <section id="juke" class="sheet" hidden>
+    <div class="exits"><button type="button" data-do="leave">もどる</button></div>
+    <div class="top"><h2>ジュークボックス</h2><p>舞台の子を押すと、前に出てくる</p></div>
+    <div class="songs"></div>
+    <div class="tag" hidden></div>
+    <div class="foot">
+      <div class="desk"></div>
+      <div class="deck"><span class="at"></span><input class="seek" type="range" min="0" max="60" step="0.1" value="0" aria-label="曲のどこを聴くか"><span class="len"></span></div>
+    </div>
+  </section>
+
+  <section id="ending" class="sheet" hidden>
+    <div class="wipe" aria-hidden="true"></div>
+    <p class="load">発声練習中…</p>
+    <div class="exits"><button type="button" data-do="leave">もどる</button></div>
+    <p class="place"></p>
+    <div class="words" role="status"><p class="name"><b></b><span></span></p><p class="say"></p></div>
+    <p class="keys"><span><kbd>スペース</kbd> みんなで、ぴょん</span> <span><kbd>S</kbd><kbd>A</kbd><kbd>T</kbd><kbd>B</kbd> その声の子</span> <span><kbd>←</kbd><kbd>→</kbd> 場面</span></p>
+    <h2 class="fin" aria-label="おわり"><span>お</span><span>わ</span><span>り</span></h2>
+    <div class="foot row" hidden>
+      <button class="big" type="button" data-do="home">タイトルへ</button>
+      <button type="button" data-do="replay">もう一度見る</button>
+      <button type="button" data-do="juke">♪ ジュークボックス</button>
+    </div>
+  </section>
+
+  <section id="opening" class="sheet" hidden>
+    <div class="exits"><button type="button" data-do="skip">とばす</button></div>
+    <div class="words" role="status"><p class="say"></p></div>
+  </section>
+
+  <section id="about" class="sheet dim" hidden>
+    <h2>この作品について</h2>
+    <dl>
+      <dt>企画・キャラクター</dt><dd class="by"></dd>
+      <dt>プログラム・面・曲・声</dt><dd class="with"></dd>
+      <dt>文字</dt><dd>DotGothic16(SIL Open Font License 1.1)</dd>
+      <dt>3Dの描画</dt><dd>three.js(MIT License)</dd>
+    </dl>
+    <p>曲と声は、録音を使わず、すべてブラウザの中で計算して作っています。</p>
+    <p>遊んだ記録は、このブラウザの中だけに残ります。</p>
+    <p>このゲームのコード・絵・曲を、ほかの作品に使うことはできません。</p>
+    <button class="big" type="button" data-do="about">とじる</button>
+  </section>
+
+  <section id="pause" class="sheet dim" hidden>
+    <h2>ひとやすみ</h2>
+    <p class="aim"></p>
+    <div class="row">
+      <button class="big" type="button" data-do="resume">つづける</button>
+      <button type="button" data-do="retry">鐘からやり直す</button>
+      <button type="button" data-do="restart">はじめから</button>
+      <button type="button" data-do="open">面をえらぶ</button>
+    </div>
+    <div class="mixer"></div>
+    <h3>先頭に出せる子の技</h3>
+    <div class="book"></div>
+  </section>
+
+  <section id="over" class="sheet" hidden>
+    <h2><span>だれの声も、</span><span>聞こえなくなった</span></h2>
+    <button id="retry" class="big" type="button" data-do="retry">鐘からもう一度</button>
+    <button type="button" data-do="open">面をえらぶ</button>
+  </section>
+
+  <section id="result" class="sheet" hidden>
+    <div class="card">
+      <div class="head"><div class="pair"></div><h2></h2></div>
+      <ul class="stars"></ul>
+      <dl></dl>
+      <p class="tail"></p>
+      <div class="row">
+        <button id="next" class="big" type="button" data-do="next" data-label="次の面へ">次の面へ</button>
+        <button id="epilogue" class="big" type="button" data-do="ending" hidden>エンディングへ</button>
+        <button id="choir" type="button" data-do="juke">みんなの歌を聴く</button>
+        <button id="again" type="button" data-do="restart">もう一度</button>
+        <button type="button" data-do="open">面をえらぶ</button>
+      </div>
+    </div>
+  </section>
+  <p id="broken" hidden></p>
+</main>
+<script src="characters.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="js/words.js"></script>
+<script src="js/song.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/level.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/voxel.js"></script>
+<script src="js/isles.js"></script>
+<script src="js/city.js"></script>
+<script src="js/snow.js"></script>
+<script src="js/castle.js"></script>
+<script src="js/world.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/gadgets.js"></script>
+<script src="js/glass.js"></script>
+<script src="js/echo.js"></script>
+<script src="js/lake.js"></script>
+<script src="js/mirror.js"></script>
+<script src="js/quiet.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/marks.js"></script>
+<script src="js/show.js"></script>
+<script src="js/ending.js"></script>
+<script src="js/opening.js"></script>
+<script src="js/view.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/pad.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/juke.js"></script>
+<script src="js/tale.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
