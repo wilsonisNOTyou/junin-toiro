@@ -490,6 +490,49 @@ kbd {
   background: var(--ink);
   box-shadow: 0 2px 0 #6a6488;
 }
+/* 4つの声部の札。灰色の札は、押して、先頭に出すと、色がつく */
+#sign .parts {
+  display: none;
+}
+#sign.wide {
+  flex-wrap: wrap;
+  width: 480px;
+}
+#sign.wide p {
+  flex: 1;
+}
+#sign.wide .parts {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+#sign .parts div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 2px 5px;
+  border-radius: 4px;
+  background: #1b183016;
+}
+#sign .parts canvas {
+  display: block;
+  width: 48px;
+  height: 48px;
+}
+#sign .parts div:not(.met) canvas {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+#sign .parts b {
+  font-weight: 400;
+}
+#sign .parts .met {
+  background: color-mix(in srgb, var(--c) 34%, var(--paper));
+}
+#sign .parts .lead {
+  outline: 3px solid var(--ink);
+}
 
 /* タイトルなどの大きな画面 */
 .sheet {
@@ -830,25 +873,30 @@ h2 {
   border-radius: 2px;
   filter: brightness(0.6) saturate(0.5);
 }
+/* 面の名前。いちばん長い9文字の名前も1行におさまるように、字の大きさを札の幅から決める(どの面も同じ大きさ) */
 .stage b {
   font-weight: 400;
-  font-size: 20px;
+  font-size: 16px;
+  font-size: clamp(10px, round(down, 100cqi / 9.1, 1px), 20px);
   line-height: 1.4;
-  padding: 0 4px;
+  padding: 0 1px;
   word-break: keep-all;
 }
+/* 番号は、絵のすみに重ねる */
 .stage b i {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  font-size: max(1em, 16px);
   font-style: normal;
-  display: inline-block;
   min-width: 1.5em;
-  margin-right: 8px;
   text-align: center;
   color: var(--ink);
   background: #b9b2d6;
   border-radius: 3px;
 }
 .stage span {
-  padding: 0 4px;
+  padding: 0 1px;
   white-space: pre-wrap;
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -872,6 +920,7 @@ h2 {
 .stage {
   position: relative;
   align-content: start;
+  container-type: inline-size;
 }
 /* 見つけた宝 */
 .stage .crowns {
@@ -887,7 +936,7 @@ h2 {
 .stage .crowns .got {
   filter: none;
 }
-/* まだ開いていない面・曲・エンディング。絵は影だけにして、かぎをかける */
+/* まだ開いていない面と、まだ聴けない曲。面の絵は出さずに、かぎをかける */
 .stage.shut {
   cursor: default;
   color: #8f89ac;
@@ -896,7 +945,8 @@ h2 {
   background: #1b1830e0;
 }
 .stage.shut canvas:first-child {
-  filter: grayscale(1) brightness(0.28);
+  background: #2f2a4c;
+  filter: none;
 }
 .stage .lock {
   position: absolute;
@@ -908,12 +958,8 @@ h2 {
   filter: none;
 }
 .stage.no,
-.exits .no,
 #juke .songs .no {
   animation: shake 0.3s;
-}
-.exits .shut {
-  color: #8f89ac;
 }
 #juke .songs .lock {
   display: none;
@@ -1051,7 +1097,14 @@ button.member:hover .swap {
   gap: 8px;
 }
 #juke .songs {
-  max-width: 900px; /* 5つずつ、2列 */
+  max-width: 960px;
+  row-gap: 4px; /* 段のあいだは、hr の上下の2つぶんで 8px */
+}
+/* 5つずつ、2段に */
+.songs hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
 }
 #juke .songs button {
   min-height: 38px;
@@ -1836,6 +1889,54 @@ dd b {
     max-width: min(560px, 100% - 28px);
   }
 }
+/* 下に出すときは、4人の足もとにかからないように、声部の札を低くする */
+@media (max-width: 1180px) {
+  #sign.wide {
+    width: 560px;
+  }
+  #sign .parts canvas {
+    width: 32px;
+    height: 32px;
+  }
+  #sign .parts b {
+    display: none;
+  }
+}
+@media (max-width: 1300px) {
+  #game:has(.pals canvas) #sign.wide {
+    width: 560px;
+  }
+  #game:has(.pals canvas) #sign .parts canvas {
+    width: 32px;
+    height: 32px;
+  }
+  #game:has(.pals canvas) #sign .parts b {
+    display: none;
+  }
+}
+/* 低い画面では、顔とキーを横にならべて、もっと低く */
+@media (max-width: 1300px) and (max-height: 620px) {
+  #sign.wide > canvas {
+    display: none;
+  }
+  #sign.wide {
+    padding-left: 18px;
+  }
+  #sign .parts div {
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: center;
+    padding-block: 3px;
+  }
+  #sign .parts canvas,
+  #game:has(.pals canvas) #sign .parts canvas {
+    width: 24px;
+    height: 24px;
+  }
+  #sign .parts b {
+    display: none;
+  }
+}
 @media (max-width: 640px) {
   #game:not(.touch) #voices {
     top: 68px;
@@ -1897,15 +1998,6 @@ dd b {
     bottom: 12px;
   }
 }
-/* 面の札の名前が、1行におさまるように */
-@media (max-width: 1540px) {
-  .stage b {
-    font-size: 16px;
-  }
-  .stage b i {
-    margin-right: 5px;
-  }
-}
 /* 細い画面では、面の札の絵を小さくして、名前を横に置く */
 @media (max-width: 660px) {
   .stage {
@@ -1913,9 +2005,10 @@ dd b {
     grid-template-columns: var(--w) auto;
     align-items: center;
     column-gap: 8px;
+    container-type: normal;
   }
 }
-/* 低い画面でも、8つの面の札が、絵を上にして、同じ幅で横に並びきるように。番号は、絵のすみに重ねる */
+/* 低い画面でも、8つの面の札が、絵を上にして、同じ幅で横に並びきるように */
 @media (max-height: 700px) and (min-width: 661px) {
   .cards {
     width: 100%;
@@ -1936,18 +2029,9 @@ dd b {
     aspect-ratio: 96 / 38;
     object-fit: cover;
   }
-  .stage b {
-    font-size: 16px;
-  }
   .stage b i {
-    position: absolute;
     top: 7px;
     left: 7px;
-    margin: 0;
-  }
-  .stage b,
-  .stage span {
-    padding: 0 1px;
   }
   .stage span {
     letter-spacing: -0.5px;
@@ -1963,6 +2047,11 @@ dd b {
 @media (max-height: 700px) and (min-width: 661px) and (max-width: 1080px) {
   .stage span {
     font-size: 12px;
+  }
+}
+@media (min-width: 661px) and (max-width: 1000px) {
+  .cards {
+    gap: 6px;
   }
 }
 /* もっと低いときは、下の4人の頭にかからないように、絵を低くして、時間をはぶく */
@@ -2046,8 +2135,11 @@ dd b {
   }
   .stage b {
     display: block;
+    font-size: 16px;
   }
   .stage b i {
+    position: static;
+    display: inline-block;
     margin-right: 6px;
   }
   .member {

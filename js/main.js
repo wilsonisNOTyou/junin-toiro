@@ -45,12 +45,16 @@
   };
   store.load();
   const cleared = n => store.of(n).best !== undefined,
-    // 面は、1つ前の面をクリアすると開く。その面の曲も、いっしょに開く。さいごの面をクリアすると、エンディングとその曲が開く。
-    // ?all を付けて開くと、はじめから全部開いている(確認用)
+    // 面は、1つ前の面をクリアすると開く。さいごの面をクリアすると、エンディングとその曲が開く。
+    // まだ開いていない面の名前と、エンディングのことは、どの画面にも出さない。?all を付けて開くと、はじめから全部開いている(確認用)
     all = /[?&]all\b/.test(g.location.search),
-    opened = n => n === "title" || (n === "end" ? opened(STAGES.length) : all || !n || cleared(n - 1) || (n < STAGES.length && cleared(n)));
+    opened = n => n === "title" || (n === "end" ? opened(STAGES.length) : all || !n || cleared(n - 1) || (n < STAGES.length && cleared(n))),
+    // 曲 n を聴けるか。面の曲は、その面をクリアしてから
+    heard = n => n === "title" || (n === "end" ? opened(n) : all || cleared(n));
   // 面 n で、いっしょに行ける子。一度助けた子は、どの面でも。先の面から始めたときは、その前の面までに助ける子も
   const saved = id => STAGES.some((s, i) => cleared(i) && s.guests.includes(id)),
+    // 10人がそろったか。ジュークボックスは、そろったら開く
+    full = () => all || Object.keys(CAST).every(id => TEAM.includes(id) || saved(id)),
     free = n => Object.keys(CAST).filter(id => TEAM.includes(id) || (n > 0 && STAGES[n].free.includes(id)) || saved(id));
   const teamFor = n => {
     const t = store.of(n).team,
@@ -101,7 +105,7 @@
       home: () => home(true),
       about,
       juke: () => jukebox({ title: "title", ending: "end" }[mode] ?? no),
-      ending: () => (opened("end") ? epilogue() : ui.shut(STAGES.length)),
+      ending: () => epilogue(),
       opening: () => prologue(),
       skip: () => prelude.skip(),
       replay: () => tale.replay(),
@@ -143,7 +147,8 @@
       },
       pick: (x, y) => view.pick(x, y),
       head: id => view.head(id),
-      open: opened,
+      open: heard,
+      named: opened,
       prize,
     },
   });
@@ -326,9 +331,12 @@
       }),
       swaps = {};
     S.team.forEach(id => (swaps[CAST[id]] = g.SIM.nextOf(S, id)));
-    ui.select({ no, team: S.team, list, swaps, alone: S.crew.length > 0, ending: opened("end") });
+    ui.select({ no, team: S.team, list, swaps, alone: S.crew.length > 0 });
+    doors();
     seat();
   }
+  // 入り口のボタンと、数字キーの案内。まだ開いていないものは、出さない
+  const doors = () => ui.doors({ stages: STAGES.filter((_, i) => opened(i)).length, juke: full(), end: opened("end") });
   // 声部 p の子を、同じ声部の次の子に代える(順ぐり)
   function member(p) {
     const i = PARTS.indexOf(p),
@@ -364,6 +372,7 @@
     ui.show("title");
     ui.curtain(false);
     $("#story").hidden = fresh();
+    doors();
     seat();
     audio.stop();
     // はじめて遊ぶときは、オープニングで歌う10人の声も
@@ -453,9 +462,10 @@
     flash.classList.add("cut");
     tale.open();
   }
-  // ジュークボックス。n は、はじめに流す曲(面の番号か、"title" か "end")
+  // ジュークボックス。n は、はじめに流す曲(面の番号か、"title" か "end")。まだ聴けない曲なら、題の曲を流す
   let origin = "title"; // どの画面から来たか
   function jukebox(n) {
+    if (!full()) return;
     audio.unlock();
     origin = ["title", "ending"].includes(mode) ? "title" : "select";
     for (const k of ["title", "select", "ending", "pause", "over", "result"]) ui.show(k, false);
@@ -469,7 +479,7 @@
     view.load(S, [], prizes());
     ui.play(false);
     ui.show("juke");
-    juke.open(n);
+    juke.open(heard(n) ? n : "title");
     seat();
   }
   function leave() {
@@ -573,8 +583,8 @@
       else if (c === "Enter" && tale.done) home(true);
       else tale.key(c);
     } else if (c === "KeyJ" && ["title", "select", "result"].includes(mode)) jukebox(mode === "title" ? "title" : no);
-    else if (n === STAGES.length && ["title", "select", "result"].includes(mode))
-      opened("end") ? epilogue() : ui.shut(n); // 8面のつぎの「9」は、エンディング
+    else if (n === STAGES.length && opened("end") && ["title", "select", "result"].includes(mode))
+      epilogue(); // 8面のつぎの「9」は、エンディング
     else if (STAGES[n] && mode !== "play") mode === "select" || !opened(n) ? pick(n) : open(n);
     else if (mode === "title") {
       if (yes) start();
@@ -708,7 +718,8 @@
       goal = S.L.stage.goal,
       finds = new Set(s.finds || []),
       had = finds.size,
-      best = s.best;
+      best = s.best,
+      was = full();
     S.treasures.forEach((q, i) => q.got && finds.add(i));
     s.best = Math.min(best ?? 1e9, sec);
     s.marks = Math.max(s.marks || 0, 1 + all + (S.n >= goal));
@@ -718,6 +729,7 @@
     ui.loading(1, false);
     // さいごの面のあとは、エンディングの声を、手のあいているうちに
     if (no + 1 === STAGES.length) audio.later("end", g.SIM.choirOf(TEAM), true);
+    doors();
     ui.result({
       no,
       all,
@@ -736,6 +748,8 @@
       whole: finds.size === S.treasures.length && finds.size > had, // この面の宝が、いま、そろった
       every: prize("title").ok && finds.size > had, // 8つの面の宝が、いま、ぜんぶそろった
       next: no + 1 < STAGES.length && STAGES[no + 1].name,
+      juke: full(), // ジュークボックスが、開いているか
+      full: full() && !was, // 10人が、いま、そろった
     });
   }
 

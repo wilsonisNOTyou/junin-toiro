@@ -21,35 +21,35 @@
       <button id="stop" type="button" data-do="pause">休む</button>
     </div>
     <div id="levels" class="mixer" hidden></div>
-    <div id="sign" role="status"><canvas width="64" height="64"></canvas><p></p></div>
+    <div id="sign" role="status"><canvas width="64" height="64"></canvas><p></p><div class="parts"></div></div>
   </div>
   <div id="voices"></div>
   <div id="move" aria-hidden="true"><i class="l"></i><i class="r"></i></div>
   <button id="jump" type="button" tabindex="-1">ジャンプ</button>
 
   <section id="title" class="sheet">
-    <div class="exits"><button type="button" data-do="juke">♪ ジュークボックス</button> <button id="story" type="button" data-do="opening" hidden>はじまりの話</button> <button type="button" data-do="about">この作品について</button></div>
+    <div class="exits"><button type="button" data-do="juke" hidden>♪ ジュークボックス</button> <button id="story" type="button" data-do="opening" hidden>はじまりの話</button> <button type="button" data-do="about">この作品について</button></div>
     <h1 aria-label="十人十音色"><span>十</span><span>人</span><span>十</span><span>音</span><span>色</span></h1>
     <p class="kana">じゅうにんといろ</p>
-    <p class="trial">全8面とエンディング</p>
+    <p class="trial">全8面</p>
     <div class="singers" aria-hidden="true"></div>
     <div class="foot">
       <p class="lead"><span>色と音が消えた世界を、</span><span>4人の合唱隊で進もう。</span><br><span>歌いながら通ったところに、</span><span>色がもどる。</span></p>
       <button id="start" class="big" type="button" data-do="start" data-label="幕を上げる" disabled>読みこみ中…</button>
       <p class="keys padkeys"><span><kbd>十字キー</kbd> あるく</span> <span><kbd>A</kbd> ジャンプ</span> <span><kbd>LB</kbd><kbd>LT</kbd><kbd>RB</kbd><kbd>RT</kbd> ソプラノ・アルト・テナー・バスを先頭に</span> <span><kbd>START</kbd> 休む</span><span class="wake">音を出すには、はじめに一度だけ、画面をクリックするか、キーを押してください</span></p>
-      <p class="keys"><span><kbd>←</kbd><kbd>→</kbd> あるく</span> <span><kbd>スペース</kbd> ジャンプ</span> <span><kbd>S</kbd><kbd>A</kbd><kbd>T</kbd><kbd>B</kbd> 先頭を入れかえる</span> <span><kbd>1</kbd>〜<kbd>8</kbd> 面をえらぶ</span></p>
+      <p class="keys"><span><kbd>←</kbd><kbd>→</kbd> あるく</span> <span><kbd>スペース</kbd> ジャンプ</span> <span><kbd>S</kbd><kbd>A</kbd><kbd>T</kbd><kbd>B</kbd> 先頭を入れかえる</span> <span class="to-stage" hidden><kbd>1</kbd>〜<kbd>8</kbd> 面をえらぶ</span></p>
     </div>
   </section>
 
   <section id="select" class="sheet" hidden>
-    <div class="exits"><button type="button" data-do="home">タイトルへ</button> <button type="button" data-do="juke">♪ ジュークボックス</button> <button type="button" data-do="ending">エンディング</button></div>
+    <div class="exits"><button type="button" data-do="home">タイトルへ</button> <button type="button" data-do="juke" hidden>♪ ジュークボックス</button> <button type="button" data-do="ending" hidden>エンディング</button></div>
     <h2>面をえらぶ</h2>
     <div class="cards"></div>
     <div class="team"></div>
     <div class="foot">
       <button id="go" class="big" type="button" data-do="go" data-label="この4人ではじめる">この4人ではじめる</button>
       <p class="keys padkeys"><span><kbd>←</kbd><kbd>→</kbd> 面</span> <span><kbd>LB</kbd><kbd>LT</kbd><kbd>RB</kbd><kbd>RT</kbd> 子を代える</span> <span><kbd>↓</kbd><kbd>↑</kbd> ボタンをえらぶ</span> <span><kbd>START</kbd> はじめる</span></p>
-      <p class="keys"><span><kbd>1</kbd>〜<kbd>8</kbd> 面</span> <span><kbd>9</kbd> エンディング</span> <span class="hand"><kbd>S</kbd><kbd>T</kbd> 子を代える</span> <span><kbd>スペース</kbd> はじめる</span></p>
+      <p class="keys"><span class="to-stage" hidden><kbd>1</kbd>〜<kbd>8</kbd> 面</span> <span class="to-end" hidden><kbd>9</kbd> エンディング</span> <span class="hand"><kbd>S</kbd><kbd>T</kbd> 子を代える</span> <span><kbd>スペース</kbd> はじめる</span></p>
     </div>
   </section>
 

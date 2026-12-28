@@ -69,7 +69,8 @@
     // 広い空のこえ方
     WAY = { red: "レッドの_猛ダッシュ", pink: "ピンクが_見つける橋", green: "グリーンの_2回目の_ジャンプ", navy: "ネイビーの_はばたき" };
   let now = { team: [], first: null }; // 今の4人と、先頭の子
-  // 立て札 [だれの札か, 言葉, 札にのせる印(だれの札でもないとき)]。
+  // 立て札 [だれの札か, 言葉, 札にのせる印(だれの札でもないとき)]。印が "parts" なら、4つの声部のキーと、その声部の子を、言葉の下にならべる。
+  // "try" も同じで、はじめは灰色。押して、先頭に出した声部から、色がつく。
   // S・A・T・B は、今の4人の、その声部の子。その子に通り方がなければ、できる子の札になる。spent は、レッドが力を使いきったとき
   const SIGNS = [
     {
@@ -81,9 +82,10 @@
           : spent
             ? [
                 ["red"],
-                `レッドの_猛ダッシュは_2秒だけ。${by(KEY.A)}別の子に_入れかえて_休ませると、また走れる。${by(KEY.S)}レッドに_もどして、とびこえよう。`,
+                `レッドの_猛ダッシュは_2秒だけ。<span>${KEY.A}${KEY.T}${KEY.B}の</span>_だれかと_代わって_休ませると、また走れる。${by(KEY.S)}レッドに_もどして、とびこえよう。`,
+                "parts",
               ]
-            : [["red"], `広い谷だ。${lead("red", "S")}出てから_2秒は_猛ダッシュするから、そのまま_とびこえよう。`],
+            : [["red"], `広い谷だ。${lead("red", "S")}出てから_2秒は_猛ダッシュするから、そのまま_とびこえよう。`, "parts"],
       4: () => [["black"], `床が_ひび割れている。${lead("black", "B")}${AGAIN}重い踏みつけ。`],
       5: () => [["green"], `高いがけだ。${lead("green", "A")}${AGAIN}もう1回_とべる。`],
       6: ({ T }) =>
@@ -98,11 +100,17 @@
         return [who, `広い空だ。${who.map(id => WAY[id]).join("でも、")}でも、こえられる。`];
       },
       8: () => [["black"], "足もとが_ひび割れている。下に、何か_あるかもしれない。"],
+      9: ({ S, A, T, B }) => [
+        [S, A, T, B],
+        "4人は、声の_高さが_ちがう。声部の_頭文字の_キーで、その子が_先頭に_出る。押して_みよう。",
+        "try",
+      ],
     },
     {
-      1: () => [
-        [],
-        `先頭の_入れかえは、声部の_頭文字。<span>${KEY.S}ソプラノ、</span>_<span>${KEY.A}アルト、</span>_<span>${KEY.T}テナー、</span>_<span>${KEY.B}バス。</span>もう一度_押すと、同じ声部の_別の子に_代わる。`,
+      1: ({ S, A, T, B }) => [
+        [S, A, T, B],
+        "先頭の子の_キーを、もう一度_押すと、同じ声部の_別の子に_代わる。助けた子は、いつでも_代われる。",
+        "parts",
       ],
       2: ({ S }) =>
         S === "pink"
@@ -478,8 +486,9 @@
     const f = id === null ? null : SIGNS[no][id];
     if (!f) return null;
     now = { team, first: o.first };
-    const [who, html, icon] = f({ S: team[0], A: team[1], T: team[2], B: team[3], ...o });
-    return { who, icon, html: html.replace(/_/g, "<wbr>") };
+    const [who, html, icon] = f({ S: team[0], A: team[1], T: team[2], B: team[3], ...o }),
+      parts = ["parts", "try"].includes(icon);
+    return { who, icon: parts ? undefined : icon, parts, gray: icon === "try", html: html.replace(/_/g, "<wbr>") };
   };
   // 作った人の名前。「この作品について」に出る
   const CREDIT = { by: "ういるそん", with: "Claude といっしょに制作" };

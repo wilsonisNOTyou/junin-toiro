@@ -303,6 +303,7 @@
       sign = $("#sign", root),
       signC = $("canvas", sign),
       signP = $("p", sign),
+      signB = $(".parts", sign),
       mute = $("#mute", root),
       cards = $("#select .cards", root),
       team = $("#select .team", root),
@@ -320,6 +321,7 @@
       tired = false, // 立て札の前で、レッドが力を使いきったか
       wards = 0;
     // ホワイトからもらった守りの数。4人の声の下に出す
+    const met = new Set(); // 立て札の「声部の札」で、もう先頭に出した声部
     const ward = make("div", "ward", "<span>守り</span>");
     ward.hidden = true;
     for (let i = 0; i < g.SIM.K.wards; i++) ward.append(dots(make("canvas"), ART.shield, SHIELD));
@@ -455,6 +457,20 @@
       });
       box.append(ward);
     }
+    // 立て札の下にならべる、4つの声部の札。キー・顔・声部・名前。gray なら、はじめは灰色で、先頭に出した声部から、色がつく
+    function parts(S, gray) {
+      signB.innerHTML = "";
+      PARTS.forEach(({ p, name }, i) => {
+        const id = S.team[i],
+          b = make("div", "", `<canvas></canvas><span>${cap(p)}${name}</span><b>${NAMES[id]}</b>`);
+        if (S.order[0] === id) met.add(p);
+        b.style.setProperty("--c", INK[id]);
+        b.classList.toggle("lead", S.order[0] === id);
+        b.classList.toggle("met", !gray || met.has(p));
+        face($("canvas", b), id);
+        signB.append(b);
+      });
+    }
     // その子の技の、たまり具合(0〜1)。1 なら、今すぐ使える
     const POWER = {
         red: S => (S.order[0] === "red" ? S.dashT / g.SIM.DASH : S.ch.red.charge),
@@ -487,6 +503,8 @@
           const one = w.who.length === 1,
             icon = ICONS[w.icon];
           signP.innerHTML = w.html;
+          sign.classList.toggle("wide", w.parts);
+          if (w.parts) parts(S, w.gray);
           sign.classList.toggle("plain", !one && !icon);
           if (one) face(signC, w.who[0]);
           else if (icon) fit(signC, ...icon);
@@ -588,18 +606,15 @@
 
     // ---- 面をえらぶ画面 ----
     // o: no 選んでいる面、team 4人、list 面ごとの { team, guests, best, marks, finds 見つけた宝の番号, total, open 開いているか }、
-    //    swaps 声部ごとの「代われる子」、alone 1人で始まる面か、ending エンディングを見られるか
-    const theEnd = $('#select [data-do="ending"]', root);
-    function select({ no, team: ids, list, swaps, alone, ending }) {
-      theEnd.classList.toggle("shut", !ending);
-      theEnd.title = ending ? "" : `${list.length}面をクリアすると、見られる`;
+    //    swaps 声部ごとの「代われる子」、alone 1人で始まる面か。まだ開いていない面は、番号とかぎだけにして、名前も絵も出さない
+    function select({ no, team: ids, list, swaps, alone }) {
       cards.innerHTML = "";
       list.forEach((q, i) => {
         const done = q.best !== undefined,
           b = make(
             "button",
             "stage" + (i === no ? " on" : "") + (q.open ? "" : " shut"),
-            `<canvas></canvas><b><i>${i + 1}</i>${g.LEVEL.STAGES[i].name.replace("の", "の<wbr>")}</b><span>${
+            `<canvas></canvas><b><i>${i + 1}</i>${q.open ? g.LEVEL.STAGES[i].name.replace("の", "の<wbr>") : "？？？"}</b><span>${
               !q.open
                 ? `${i}面クリアで<wbr>開く`
                 : done
@@ -611,9 +626,9 @@
           );
         b.type = "button";
         b.setAttribute("aria-pressed", i === no);
-        picture($("canvas", b), i, q.guests, done, q.team);
         if (!q.open) b.append(lock());
-        else if (done) {
+        else picture($("canvas", b), i, q.guests, done, q.team);
+        if (done) {
           const row = make("em", "crowns");
           row.setAttribute("aria-label", `宝 ${q.finds.length}/${q.total}`);
           for (let k = 0; k < q.total; k++) row.append(crown(q.finds.includes(k)));
@@ -653,8 +668,18 @@
       hands.hidden = !can.length && !alone;
       hands.innerHTML = alone ? "はじめは、1人だけ。9人は、城の中で待っている。" : can.map(({ p }) => cap(p)).join("") + " 子を代える";
     }
-    // まだ開いていない面 n(さいごの面の次は、エンディング)をえらぼうとした
-    const shut = n => pulse(cards.children[n] || theEnd, "no");
+    // まだ開いていない面 n をえらぼうとした
+    const shut = n => cards.children[n] && pulse(cards.children[n], "no");
+    // 入り口のボタンと、数字キーの案内。stages 開いている面の数、juke と end は、ジュークボックスとエンディングが開いているか
+    function doors({ stages, juke, end }) {
+      const each = (s, f) => root.querySelectorAll(s).forEach(f);
+      each('[data-do="juke"]', e => (e.hidden = !juke));
+      each('.exits [data-do="ending"], .keys .to-end', e => (e.hidden = !end));
+      each(".keys .to-stage", e => {
+        e.hidden = stages < 2;
+        e.querySelector("kbd:last-of-type").textContent = stages;
+      });
+    }
     // 4人の足もとに、名前の札を合わせる。at(i) は画面の中の場所(0〜1)
     function feet(at) {
       [...team.children].forEach((b, i) => put(b, at(i)));
@@ -688,7 +713,8 @@
 
     // ---- 結果 ----
     // r: { no 面, all, gems, goal, time, lost, popped, team 4人, guests, ten 途中で加わる面なら、歌った全員, first はじめてのクリアか,
-    //      best 前の記録, finds, total, whole この面の宝がそろったか, every ぜんぶの面の宝がそろったか, next 次の面の名前(なければ false) }
+    //      best 前の記録, finds, total, whole この面の宝がそろったか, every ぜんぶの面の宝がそろったか, next 次の面の名前(なければ false),
+    //      juke ジュークボックスが開いているか, full 10人が、いま、そろったか }
     function result(r) {
       const names = both(r.guests);
       $("#result h2", root).innerHTML = DONE[r.no]
@@ -724,12 +750,13 @@
       // 助けた子は、タイトルの合唱にも加わる
       $("#result .tail", root).innerHTML =
         (r.first && names ? `<span>${names}は、タイトルの舞台でも</span><span>いっしょに歌うよ。</span><br>` : "") +
+        (r.full ? "<span>10人が、そろった！</span><span>ジュークボックスで、</span><span>みんなの歌が聴ける。</span><br>" : "") +
         (r.every
           ? "<span>宝が、ぜんぶそろった！</span><span>タイトルの題が、金色にかわる。</span><br>"
           : r.whole
-            ? "<span>宝がそろった！</span><span>ジュークボックスで、</span><span>この曲のオルゴールが聴ける。</span><br>"
+            ? `<span>宝がそろった！</span><span>${r.juke ? "ジュークボックスで、" : "10人がそろったら、"}</span><span>この曲のオルゴールが聴ける。</span><br>`
             : "") +
-        (r.first && r.next ? `<span>${r.no + 2}面「${r.next}」と、</span><span>その曲が、開いた。</span>` : "") +
+        (r.first && r.next ? `<span>${r.no + 2}面「${r.next}」が、開いた。</span>` : "") +
         (r.next ? "" : "<span>さあ、みんなで歌いながら、</span><span>はじまりの丘へ帰ろう。</span>");
       show("result");
     }
@@ -739,6 +766,7 @@
       show,
       select,
       shut,
+      doors,
       feet,
       rest,
       volumes,
@@ -756,6 +784,7 @@
         last = -1;
         shown = "";
         tired = false;
+        met.clear();
         wards = 0;
         ward.hidden = true;
         sign.classList.remove("on");

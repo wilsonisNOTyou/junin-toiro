@@ -1,4 +1,5 @@
-/* ジュークボックス。10の曲を、10人の声で自由に聴く画面。
+/* ジュークボックス。10の曲を、10人の声で自由に聴く画面。10人がそろうと開く。
+   題の曲は、はじめから。面の曲は、その面をクリアすると聴ける。まだ開いていない面の曲名は、出さない。
    前の列の4人が、それぞれの声部のまん中の旋律を歌い、うしろの列の6人が、和音をそえる。
    舞台の子を押すと、その子が前に出て、前にいた子は、その子のいた所へ下がる。
    下の札で、だれが前か・音量・休み・ソロをえらぶ。昼と夜のある曲(さかさまの湖)では、流したまま、もう1つの調子に移れる。
@@ -9,7 +10,8 @@
     { INK, face, make, line, slide, lock } = g.UI,
     { MAIN, MORE, SEATS } = g.AUDIO,
     { CAST, TEAM } = g.SIM;
-  const SONGS = [0, 1, 2, 3, 4, 5, 6, 7, "title", "end"],
+  // 並びは、数字キーと同じ。0 が題の曲、1〜8 がその番号の面の曲、9 がエンディングの曲
+  const SONGS = ["title", 0, 1, 2, 3, 4, 5, 6, 7, "end"],
     // 昼と夜を切りかえられる曲か(音のない城の曲のうしろにあるのは、タイトルの曲なので、切りかえない)
     turnsOf = Q => !!Q?.night && !Q.hall,
     titleOf = n => ({ title: g.SONG.TITLE, end: g.SONG.END })[n]?.name || g.SONG.SONGS[n].name,
@@ -18,7 +20,8 @@
     clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
   // on: { song 曲が始まった(音符をそろえる),
-  //       pick(x, y) 画面のそこ(0〜1)に見えている、舞台の子, head(id) その子の頭の上が、画面のどこか, open(n) 曲 n が、もう開いているか,
+  //       pick(x, y) 画面のそこ(0〜1)に見えている、舞台の子, head(id) その子の頭の上が、画面のどこか, open(n) 曲 n を、もう聴けるか,
+  //       named(n) 曲 n の名前を、もう出してよいか,
   //       prize(n) 曲 n のオルゴールの { ok 聴けるか, have 見つけた宝, all 要る宝 } }
   function create(root, { audio, on }) {
     const box = root.querySelector("#juke"),
@@ -190,11 +193,14 @@
       });
       return b;
     };
-    const songs = SONGS.map((n, i) => push("", `<kbd>${(i + 1) % 10}</kbd>${titleOf(n)}`, () => choose(n)));
+    const songs = SONGS.map((n, i) => push("", `<kbd>${i}</kbd><span></span>`, () => choose(n)));
     for (const b of songs) b.prepend(lock());
-    // 曲をえらぶ。まだ開いていない曲は、流れない
+    // 曲をえらぶ。まだ聴けない曲は、流れない
+    const when = n => `${n + 1}面をクリアすると、聴ける`;
     function choose(n) {
       if (on.open(n)) return play(n);
+      if (n === "end") return;
+      tell(when(n));
       const b = songs[SONGS.indexOf(n)];
       b.classList.remove("no");
       void b.offsetWidth;
@@ -215,6 +221,7 @@
         return pair;
       }),
     );
+    $(".songs").children[4].after(make("hr"));
     const start = push("play", "", toggle),
       ten = push("", "10人", () => people()),
       fore = push("", "前の4人", () => people(true)),
@@ -283,7 +290,9 @@
           ok = on.open(n);
         press(b, n === st.no);
         b.classList.toggle("shut", !ok);
-        b.title = ok ? "" : n === "end" ? "8面をクリアすると、聴ける" : `${n}面をクリアすると、聴ける`;
+        b.title = ok ? "" : when(n);
+        b.hidden = n === "end" && !ok; // エンディングのことは、見られるようになるまで出さない
+        b.querySelector("span").textContent = on.named(n) ? titleOf(n) : "？？？";
       });
       start.classList.toggle("on", !st.still && !st.wait);
       start.setAttribute("aria-label", st.still ? "流す" : "とめる");
@@ -377,7 +386,7 @@
       }
     }
     function key(c) {
-      const n = /^(Digit|Numpad)\d$/.test(c) ? (+c.at(-1) + 9) % 10 : -1, // 0 は、10ばんめの曲
+      const n = /^(Digit|Numpad)\d$/.test(c) ? +c.at(-1) : -1,
         p = g.INPUT.SWAP[c],
         v = { ArrowUp: false, ArrowDown: true, ArrowLeft: !st.night, ArrowRight: !st.night }[c]; // 左右は、どちらでも、もう1つのほうへ
       if (n >= 0) choose(SONGS[n]);
