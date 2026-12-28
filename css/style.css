@@ -524,6 +524,9 @@ kbd {
   filter: grayscale(1);
   opacity: 0.6;
 }
+#sign .parts span {
+  white-space: nowrap;
+}
 #sign .parts b {
   font-weight: 400;
 }
