@@ -150,9 +150,13 @@ void main() {
       b.box(0, -0.01, -0.35, 0.12, 0.03, 2.6, "plain", night ? "#7fe0c0" : "#a4e07c");
       for (const d of [-1, 1])
         for (let i = 1; i < 4; i++) b.box(d * i * 0.42, -0.01, -0.35 + i * 0.26, 0.4, 0.03, 0.1, "plain", night ? "#62c4a8" : "#86cc6c");
-      // 手前のふちの、印の花
+      return b;
+    };
+    // 葉の手前のふちの、印の花。水門の花と同じ色だと分かるように、灰色の所でも、色のまま
+    const markGeo = c => {
+      const b = new Builder();
       for (const d of [-1, 0, 1])
-        b.box(d * 0.26, -0.12, 1.34 + (d ? 0 : 0.06), 0.24, 0.24 + (d ? 0 : 0.1), 0.16, "plain", c, { ...SOLID, em: 0.6 });
+        b.box(d * 0.32, -0.14, 1.36 + (d ? 0 : 0.06), 0.3, 0.3 + (d ? 0 : 0.12), 0.18, "plain", c, { ...SOLID, em: 0.6 });
       return b;
     };
     const pads = L.pads.map((q, i) => {
@@ -164,6 +168,7 @@ void main() {
         m: [0, 1].map(k => {
           const m = mesh(leafGeo(q.w, k, c), { em: k ? 0.3 : 0.08 });
           m.position.set(q.x + q.w / 2, baseOf(k), 0);
+          m.add(mesh(markGeo(c), { life: 1 }));
           return m;
         }),
         stem: [0, 1].map(k => {
@@ -189,7 +194,7 @@ void main() {
           b.box(Math.cos(t) * 0.42, Math.sin(t) * 0.42 - 0.2, 0, 0.4, 0.4, 0.2, "plain", c, { ...SOLID, low: 0.85 });
         }
         b.box(0, -0.19, 0.06, 0.38, 0.38, 0.24, "plain", "#fff6d0", SOLID);
-        const m = mesh(b, { em: 0.2 });
+        const m = mesh(b, { em: 0.2, life: 1 });
         m.position.set(x, y, 3.15);
         // 左右の石の柱
         for (const px of [h.a - 0.1, h.b + 0.1])
@@ -469,7 +474,7 @@ void main() {
         b.m.visible = !far(b.m.position.x);
         b.m.material.userData.em.value = mix(0.12, 1, b.k) * (b.k > 0.5 && !q.on && q.hold < 60 && q.hold % 12 < 6 ? 0.35 : 1);
         b.m.rotation.z = b.k * time * 1.2;
-        b.m.scale.setScalar(0.85 + b.k * 0.3);
+        b.m.scale.setScalar(0.75 + b.k * 0.75); // しまっている間は小さく、あくと大きくひらく
       }
       for (const w of whirls) w.visible = !far(w.position.x, 34);
       mist.forEach((q, i) => {

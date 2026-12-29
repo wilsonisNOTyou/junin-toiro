@@ -149,9 +149,9 @@
         b.face(P, n, layer, color, S);
       };
       for (let x = X0; x < X1; x++) {
-        const b = chunk(x).solid,
-          h = Math.max(1, top[at(x)] + 1);
-        for (let y = LOW; y < Math.min(HIGH, h + 1); y++)
+        const b = chunk(x).solid;
+        // 地面とつながっていない岩(水門の上の壁、宙の足場)も、ぜんぶ
+        for (let y = LOW; y < HIGH; y++)
           for (let z = -5; z <= 2; z++) {
             const k = cell(x, y, z);
             if (!k) continue;
