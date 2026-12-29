@@ -993,8 +993,8 @@
           h.door.position.set(h.a, h.c + u * u * (3 - 2 * u) * (h.d - h.c) - (weak ? 0.12 : 0), 0);
         }
         if (!h.ghost) return;
-        const out = q.open ? q.open < 100 : q.t > 20;
-        h.k += ((q.open ? (out ? 1 : 0) : cl((q.t - 20) / 62)) - h.k) * ease(dt, q.open ? 7 : 16);
+        const out = q.open ? q.open < 100 : q.t > SIM.K.shy;
+        h.k += ((q.open ? (out ? 1 : 0) : cl((q.t - SIM.K.shy) / 32)) - h.k) * ease(dt, q.open ? 7 : 16);
         h.duck += ((out || q.t > 0 || h.k > 0.05 ? 0 : 1) - h.duck) * ease(dt, 15);
         const walk = Math.abs(h.k - (h.k0 ?? h.k)) / Math.max(dt, 0.001),
           G = h.ghost,
@@ -1004,7 +1004,7 @@
           x: mix(h.x, h.sx + 0.35 * -dir, h.k),
           y: h.y - h.duck * 1.7 + Math.sin(h.pull * Math.PI) * -0.25,
           z: mix(-1.95, -1.2, cl(h.k * 5)),
-          face: q.open && !h.pull ? 0 : walk > 0.1 || q.t > 20 ? dir * (q.open > 100 ? -1 : 1) : 0,
+          face: q.open && !h.pull ? 0 : walk > 0.1 || q.t > SIM.K.shy ? dir * (q.open > 100 ? -1 : 1) : 0,
           ground: true,
           speed: 0,
           vy: 0,

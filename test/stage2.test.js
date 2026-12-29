@@ -188,6 +188,24 @@ for (const [who, gems, want] of [
   );
   say(t !== false, "橋: うしろを向くと、下ろしてくれて渡れる", `${t && t.toFixed(1)}秒`);
 }
+// うしろを向いて2秒たつと出てきて、そのあとは、見られてもひもをひく。その前に見られたら、はじめから数えなおし
+{
+  const bridge = (turn, walk = 0) => {
+    const S = at("おばけの橋", 9, 0, { foes: false }),
+      log = [];
+    for (let i = 0; i < 420; i++) {
+      SIM.step(S, { left: i < 2 || (i < walk && i > 1), right: i === turn });
+      for (const e of S.ev) if (e.k === "peek" || e.k === "open") log.push(e.k + i);
+      S.ev.length = 0;
+    }
+    return log.join(" ");
+  };
+  const still = bridge(-1);
+  say(/^peek1[12]\d open1[56]\d$/.test(still), "橋: うしろを向いて2秒で出てきて、すぐひもをひく", still);
+  say(bridge(-1, 110) === still, "橋: うしろを向いたまま歩いても、2秒で出てくる", bridge(-1, 110));
+  say(bridge(100) === "", "橋: 2秒たつ前にふりむくと、出てこない");
+  say(bridge(130) === still, "橋: 出てきたあとなら、ふりむいても、橋を下ろしてくれる", bridge(130));
+}
 // ---- ブルー: 種をまいて、花にのる ----
 // 右を押したまま: がけの手前で跳ぶ → press コマあとに種をまく → 花に乗って third コマたったら、もう一度跳ぶ
 function climb(S, jumpAt, press, third) {

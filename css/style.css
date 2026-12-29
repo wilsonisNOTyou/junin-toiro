@@ -187,7 +187,7 @@ kbd {
 #count.done::after {
   background: var(--ink);
 }
-/* この面の3つの宝。まだの宝は影だけ、前に見つけた宝は、うすい色 */
+/* この面の3つの宝。まだの宝は影だけ、手に入れたことがある宝は、はじめから光っている */
 #crowns {
   display: flex;
   align-items: center;
@@ -204,10 +204,6 @@ kbd {
 :is(#crowns, .crowns) canvas:not(.got) {
   filter: brightness(0) invert(1);
   opacity: 0.22;
-}
-#crowns canvas.old:not(.got) {
-  filter: saturate(0.45) brightness(0.8);
-  opacity: 0.75;
 }
 #crowns .new {
   animation: bump 0.5s;

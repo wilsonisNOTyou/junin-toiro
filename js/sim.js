@@ -117,9 +117,11 @@
     springBig: 23, // ブラックが踏みつけたとき(8.8マスの高さ)
     springKeep: 3, // のぼる速さがこれより遅くなったら、技が使える
     // はずかしがりのおばけ: 見られていない間だけ、そっと手を貸す
-    shy: 100, // かくれ場所から出て、ひもをひくまで
+    shy: 120, // うしろを向いてから、かくれ場所を出るまで(2秒)。出てきたあとは、見られても、もうかくれない
+    shyPull: 40, // 出てきてから、ひもをひくまで
     shyFar: 22, // これより遠いと、出てこない(橋)
     shyNear: 10, // これより遠いと、出てこない(とびら)
+    shyMore: 14, // うしろを向いたまま歩いても、ここまでなら、はなれてよい
     wake: 5, // ねむっている雑音が、目をさます近さ
     hear: 9, // 見つけていない宝がこれより近いと、フクロウが鳴く
     // 時計の街
@@ -1887,7 +1889,7 @@
     S.hand = null;
     if (S.hunt && !S.hunt.over) S.hunt = { ...S.hunt, x: Math.min(S.hunt.x, S.x - K.huntGap) }; // もどった所が、波の中にならないように
   }
-  // はずかしがりのおばけ。先頭の子がそっぽを向いている間だけ、出てきてひもをひく
+  // はずかしがりのおばけ。先頭の子がうしろを向いて2秒たつと、出てきてひもをひく
   function help(S) {
     if (S.phase !== "play") return;
     S.helps.forEach((h, i) => {
@@ -1902,18 +1904,15 @@
         return; // ひもをひくおばけがいない。イエローの手がとどくのを待つ
       }
       const d = h.x - S.x,
-        near = Math.abs(d) < (h.bridge ? K.shyFar : K.shyNear) && Math.abs(h.y - S.y) < 8,
+        near = Math.abs(d) < (h.bridge ? K.shyFar : K.shyNear) + (h.t ? K.shyMore : 0) && Math.abs(h.y - S.y) < 8,
         seen = S.face === Math.sign(d);
-      if (near && !seen) {
-        if (++h.t === 20) ev(S, "peek", { i, x: h.x, y: h.y });
-        if (h.t >= K.shy) {
+      if (h.t >= K.shy || (near && !seen)) {
+        if (++h.t === K.shy) ev(S, "peek", { i, x: h.x, y: h.y });
+        if (h.t >= K.shy + K.shyPull) {
           h.open = 1;
           ev(S, "open", { i, x: h.sx, y: h.y, bridge: h.bridge });
         }
-      } else if (h.t > 0) {
-        if (near && h.t > 20) ev(S, "hide", { i, x: h.x, y: h.y });
-        h.t = Math.min(20, h.t) - 1; // 見られたら、かくれてやり直し
-      }
+      } else h.t = 0; // 見られたら、はじめから数えなおし
     });
   }
   // 床のボタン。先頭の子か、こだまがのっている間と、そのすこしあとまで、とびらや橋が動いている(ほかのしかけと同じで、行列の子は、さわらない)。

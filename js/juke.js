@@ -315,7 +315,7 @@
         q.s.classList.toggle("front", front);
         press(q.who, front);
         q.who.lastChild.textContent = front ? "前" : "前へ";
-        q.who.title = front ? `${NAMES[nextOf(id)]}と代わる` : `${NAMES[id]}が前に出る`;
+        q.who.title = front ? `${NAMES[nextOf(id)]}と交代` : `${NAMES[id]}が前に出る`;
         press(q.off, st.off.has(id));
         press(q.alone, only([id]));
         q.vol.value = st.vol[id];
@@ -336,7 +336,7 @@
         over = id;
         box.classList.toggle("aim", !!id);
         tag.hidden = !id;
-        if (id) tag.innerHTML = isFront(id) ? `${NAMES[nextOf(id)]}と代わる <kbd>${CAST[id]}</kbd>` : `${NAMES[id]}を前へ`;
+        if (id) tag.innerHTML = isFront(id) ? `${NAMES[nextOf(id)]}と交代 <kbd>${CAST[id]}</kbd>` : `${NAMES[id]}を前へ`;
       }
       if (!id) return;
       const q = on.head(id);

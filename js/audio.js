@@ -1190,7 +1190,6 @@
       // はねるきのこ・おばけ・フクロウ・ねむっている雑音
       spring: e => play("boing", { gain: e.big ? 1.1 : 0.8, wet: 0.15, rate: e.big ? 0.75 : 1 }),
       peek: () => cry("yellow", "peek", { gain: 0.5, wet: 0.5 }),
-      hide: () => cry("yellow", "peek", { gain: 0.4, wet: 0.4, up: 7 }),
       open: (e, S) => {
         if (S?.L.helps[e.i]?.by === "meet") return; // 虹の橋は、10人目が加わるときの音で
         play("thud", { gain: 0.6, rate: 0.9, wet: 0.2 });

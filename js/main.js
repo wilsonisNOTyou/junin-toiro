@@ -271,7 +271,7 @@
     store.data.no = n;
     store.save();
     S = g.SIM.create({ stage: n, team, roster: free(n) });
-    S.known = new Set(store.of(n).finds); // 前に見つけた宝(画面で、色をかえて出すだけ)
+    S.known = new Set(store.of(n).finds); // 前に手に入れた宝(右上の王冠を、はじめから光らせる。面の中の宝は、色をかえて出す)
     if (!same) flash.classList.add("cut");
     view.load(S);
     endNotes = null;

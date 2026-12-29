@@ -428,7 +428,7 @@
         b.type = "button";
         b.tabIndex = -1;
         b.style.setProperty("--c", INK[id]);
-        b.setAttribute("aria-label", `${NAMES[id]}(${name})を先頭に${rest.length ? `。もう一度押すと、${NAMES[rest[0]]}に代わる` : ""}`);
+        b.setAttribute("aria-label", `${NAMES[id]}(${name})を先頭に${rest.length ? `。もう一度押すと、${NAMES[rest[0]]}と交代` : ""}`);
         b.addEventListener("pointerdown", e => {
           e.preventDefault();
           on.swap(p);
@@ -653,7 +653,7 @@
         b.style.setProperty("--c", INK[id]);
         if (to) {
           b.type = "button";
-          b.setAttribute("aria-label", `${name}を${NAMES[to]}に代える`);
+          b.setAttribute("aria-label", `${name}を${NAMES[to]}と交代`);
           b.addEventListener("click", e => {
             e.currentTarget.blur();
             on.member(p);
@@ -791,12 +791,10 @@
         ward.hidden = true;
         sign.classList.remove("on");
         $("#count small", root).textContent = "/" + S.L.stage.goal;
-        // 宝の枠。前に見つけた宝は、うすい色で
+        // 宝の枠。前に手に入れた宝は、はじめから光っている
         crowns.innerHTML = "";
         S.treasures.forEach((q, i) => {
-          const c = crown();
-          if (S.known?.has(i)) c.className = "old";
-          crowns.append(c);
+          crowns.append(crown(q.got || S.known?.has(i)));
         });
       },
       touch(v) {
