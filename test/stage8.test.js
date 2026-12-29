@@ -275,6 +275,17 @@ if (what === "room") {
     S.order.join(),
   );
 
+  // 10人の歌で消えた、とげの雑音も、人数がへれば、またわく(ブラウンが、さいごにのこっても、石にのって、窓へ行ける)
+  S = at(HALL[0].x + 1);
+  const thorn = S.foes.find(f => f.type === "X" && f.x > HALL[0].x && f.x < w.x);
+  run(S, 200, (_, i) => ({ right: i < 30 }));
+  const sungOut = thorn.dead && thorn.by === "song";
+  S = at(HALL[0].x + 1, undefined, { gone: FOUND.filter(id => !["red", "brown"].includes(id)) });
+  const left = S.foes.find(f => f.type === "X" && f.x > HALL[0].x && f.x < w.x);
+  Object.assign(left, { dead: true, gone: 0, by: "song" });
+  run(S, 60 * 20);
+  say(sungOut && !left.dead, "歌で消えた、とげの雑音は、人数がへると、またわく");
+
   // ---- 静けさの波 ----
   const g = seg("さいごの廊下"),
     call = s => s.calls[0];

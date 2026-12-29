@@ -1688,11 +1688,12 @@
   // ブラウンがにらんでいる間は、近くの雑音が止まる
   const glared = (S, f) =>
     ((S.beat % 8) + 8) % 8 >= 4 && !away(S, "brown") && S.L.dogs.some(d => Math.hypot(d.x - f.x, d.y - f.y) < K.glareFar);
-  // とげの雑音と、字のついた浮く雑音は、足場になるので、消してもまたわく(10人の歌で消したときは、もうわかない)。
+  // とげの雑音と、字のついた浮く雑音は、足場になるので、消してもまたわく。10人の歌で消したときは、
+  // 10人がそろっている間は、わかない(窓に入って人数がへると、またわく。ブラウンの窓へは、石にした雑音にのって行くため)。
   // 先頭の子がすぐそばにいる間は、待つ
   const again = f => f.type === "X" || (f.type === "f" && !!f.part);
   function regrow(S, f) {
-    if (!again(f) || f.by === "song" || full(S)) return;
+    if (!again(f) || full(S)) return;
     if (f.gone < K.regrow - 1 || Math.abs(f.x - S.x) > 2 || Math.abs(f.y - S.y - 0.5) > 2.4) f.gone++;
     if (f.gone < K.regrow) return;
     Object.assign(f, { dead: false, gone: 0, stone: 0, calm: 0 });
