@@ -18,6 +18,7 @@
     SEATS = [...MAIN, ...MORE],
     SOLO = MAIN.map(p => p + "+"), // 主旋律の席
     ALL = [...SEATS, ...SOLO, "box"], // box は、オルゴール(ジュークボックスだけ)
+    TAIL = 8, // オルゴールの、おわりの余韻が消えるまでの長さ(秒)
     // 席ごとの大きさと、左右
     LEVEL = { S: 0.92, A: 0.84, T: 1.08, B: 1.16, s: 0.64, x: 0.42, a: 0.55, t: 0.76, b: 0.58, y: 0.52 },
     PAN = { S: 0.1, A: -0.28, T: 0.3, B: -0.08, s: -0.16, x: 0.5, a: 0.45, t: -0.48, b: 0.13, y: -0.35 },
@@ -140,7 +141,10 @@
         ...Object.keys(w).map(p => last(n, p, w[p])),
         ...next.map(([p, id]) => last(n, p, id)),
       ];
-    const fx = () => FX.map(f => job(f, { fx: f }));
+    const fx = () => FX.map(f => job(f, { fx: f })),
+      // 曲 n のオルゴール(昼と夜のある曲では、2つ)
+      boxes = n =>
+        (songOf(n).night && !songOf(n).hall ? [0, 1] : [0]).map(night => job(boxKey(n, night), { box: true, song: n, night, w: 30 }));
     // 今の曲と、今の子で、いる音を決める
     function ask() {
       extra = only ? {} : distant();
@@ -154,8 +158,11 @@
         const more = Object.keys(extra).flatMap(p => both(no, p).map(k => sung(no, k, extra[p])));
         soon = [...after(no, who, subs), cryOf("yellow", "peek"), cryOf("navy", "hoot", 64), cryOf("brown", "hum"), ...more];
       }
-      if (box)
-        soon.unshift(...(Q.night && !Q.hall ? [0, 1] : [0]).map(night => job(boxKey(no, night), { box: true, song: no, night, w: 30 })));
+      // オルゴールで聴くときは、オルゴールの音ができしだい始める。声は、そのあとで
+      if (box) {
+        soon = [...need, ...soon];
+        need = boxes(no);
+      }
     }
     // 曲の盛り上げで、遠くから歌う子。まだ助けていない面では、ゴールで待つ2人だけ。とちゅうで仲間がふえる面では、なし
     function distant() {
@@ -177,12 +184,13 @@
       box &&= just;
       ask();
     }
-    // オルゴールを流すか、やめるか。曲は、そのままつづく
+    // オルゴールを流すか、やめるか。曲は、そのままつづく。いる音がそろっていなければ false
     function orgel(v) {
       box = v;
       ask();
       get();
       fill();
+      return ready();
     }
     // 面 n を歌う。w は、席 → 歌う子
     function want(n, w, next = []) {
@@ -217,16 +225,16 @@
           .sort((a, b) => jobs.get(a).used - jobs.get(b).used);
       while (old.length > KEEP) delete buf[old.shift()];
     }
-    // 次に使いそうな曲の声も、手のあいているうちに作っておく。just は、聴くだけのとき(歌だけ。w に入っている席の分)
-    function later(n, w, just) {
-      far = just ? Object.keys(w).map(p => sung(n, p, w[p])) : [...first(n, w), ...after(n, w)];
+    // 次に使いそうな曲の声も、手のあいているうちに作っておく。just は、聴くだけのとき(歌だけ。w に入っている席の分)。chest は、オルゴールも作るか
+    function later(n, w, just, chest) {
+      far = just ? [...(chest ? boxes(n) : []), ...Object.keys(w).map(p => sung(n, p, w[p]))] : [...first(n, w), ...after(n, w)];
       step();
     }
 
     // ---- 合成。裏方(Worker)に分けて頼み、使えなければここで少しずつ作る ----
     const work = (V, j) =>
         j.box
-          ? V.box(j.notes, j.dur, SR0)
+          ? V.box(j.notes, j.dur, SR0, j.from, j.tail)
           : j.fx
             ? V.fx(j.fx, SR0)
             : j.cry
@@ -255,7 +263,10 @@
     const order = j => {
       if (j.fx || j.cry) return j;
       const q = songOf(j.song);
-      if (j.box) return { box: true, notes: SEATS.filter(p => q.parts[p]).map(p => [p, q.part(p + (j.night ? "*" : ""))]), dur: q.length };
+      if (j.box) {
+        const notes = SEATS.filter(p => q.parts[p]).map(p => [p, q.part(p + (j.night ? "*" : ""))]);
+        return { box: true, notes, dur: q.length, from: q.loopStart, tail: TAIL };
+      }
       return { who: j.who, notes: j.end ? q.finalePart(j.end) : q.part(j.part), dur: j.end ? q.finaleLength + 1 : q.length };
     };
     // 曲のおわりから、くり返しの頭へもどるときに、波に段がついて「プツッ」と鳴らないように、
@@ -267,7 +278,7 @@
       for (let i = 1; i <= n; i++) d[end - i] += (d[head - i] - d[end - i]) * (1 - (i - 1) / n);
     }
     const finish = (j, data) => {
-      if (j.part || j.box) seam(data, songOf(j.song));
+      if (j.part) seam(data, songOf(j.song));
       const b = new AudioBuffer({ length: data.length, numberOfChannels: 1, sampleRate: SR });
       b.copyToChannel(data, 0);
       buf[j.id] = b;
@@ -532,7 +543,8 @@
           k = songOn(p);
         if (v.key === k || (k && !buf[k])) continue;
         v.tape?.stop(at, fade);
-        v.tape = k ? tape(buf[k], v.lp, at, { loop: true, from: Q.loopStart, to: Q.length, offset: place(at), fade }) : null;
+        const tail = p === "box" ? TAIL : 0; // オルゴールは、余韻の重なった2周目の頭へつづく
+        v.tape = k ? tape(buf[k], v.lp, at, { loop: true, from: Q.loopStart + tail, to: Q.length + tail, offset: place(at), fade }) : null;
         v.key = k;
       }
     }

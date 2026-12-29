@@ -556,9 +556,11 @@
     const fx = (name, sr = 32000) => FX[name](sr);
 
     // オルゴール。parts は [声部, 音の並び] の並び。どの声も1オクターブ上げて、金属の歯をはじく音で鳴らす。
-    // うしろの6人の声は、ふしの番(大きく歌う所)だけをひろう
-    function box(parts, dur, sr = 32000) {
-      const out = new Float32Array(Math.ceil(dur * sr)),
+    // うしろの6人の声は、ふしの番(大きく歌う所)だけをひろう。
+    // 前奏(from 秒まで)は、伴奏だけがぽつぽつ鳴って、さびしいので、入れない。
+    // おわりの余韻が、くり返しの頭に重なるように、曲のうしろに、2周目の頭の tail 秒を足しておく
+    function box(parts, dur, sr = 32000, from = 0, tail = 0) {
+      const out = new Float32Array(Math.ceil((dur + tail) * sr)),
         SIZE = { S: 1, A: 0.6, T: 0.6, B: 0.75 },
         LATE = { A: 0.012, T: 0.02 }; // 和音は、ほんの少しずつずれて鳴る
       // 時刻 t に、高さ m の歯を、強さ v ではじく。倍音は、高いものほど、すぐ消える
@@ -588,12 +590,15 @@
       for (const [p, notes] of parts)
         for (const q of notes) {
           const size = SIZE[p] ?? (q.k > 1.3 ? 1 : 0);
-          if (!size) continue;
+          if (!size || q.t < from - 0.01) continue;
           const t = q.t + (LATE[p] || 0),
             m = q.m + 12;
           pluck(t, m, size);
           if (q.d > 1.4) for (let k = 1; k * 0.75 < q.d - 0.3; k++) pluck(q.t + k * 0.75, m + (k % 2 ? 12 : 0), size * 0.3); // 長い音は、そっと鳴らし直す
         }
+      const end = Math.round(dur * sr),
+        back = end - Math.round(from * sr);
+      for (let i = end; i < out.length; i++) out[i] = out[i] * Math.min(1, (out.length - i) / sr) + out[i - back];
       let top = 0.001;
       for (const v of out) top = Math.max(top, Math.abs(v));
       for (let i = 0; i < out.length; i++) out[i] *= 0.9 / top;

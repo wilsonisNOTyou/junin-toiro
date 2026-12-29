@@ -47,6 +47,7 @@
       mouse = null, // 舞台を指している所(0〜1)
       over = null, // 指している子
       boxed = false, // オルゴールの音ができて、もう流れているか
+      from = 0, // 音ができたら、どこから流すか(秒)
       told = 0, // 案内の言葉を、もとにもどすまでのコマ数
       busy = 0, // 子がとんでいる間は、舞台を押しても何も起きない
       tick = 0,
@@ -67,6 +68,9 @@
         guide.textContent = t || hint;
         told = t ? 300 : 0;
       };
+    // オルゴールには、前奏がない。くり返しの頭から始まる
+    const head = () => (boxed || (st.box && st.wait) ? audio.song.loopStart : 0),
+      span = () => (head() ? audio.song.length - head() : audio.song.span);
     // オルゴールに切りかえる。音ができるまでは、声のまま
     function orgel(v = !st.box) {
       const q = on.prize(st.no);
@@ -78,9 +82,15 @@
         );
         return;
       }
+      const at = audio.now();
       st.box = v;
       boxed = false;
-      audio.orgel(v);
+      if (!audio.orgel(v) && !v && !st.wait) {
+        // オルゴールを先に流していて、声がまだできていないとき
+        from = at;
+        st.wait = true;
+        audio.stop();
+      }
       if (!st.wait) mix(0.25);
       paint();
     }
@@ -90,7 +100,8 @@
       st.no = n;
       st.still = false;
       sung.clear();
-      boxed = false;
+      boxed = st.wait = false;
+      from = 0;
       tell();
       if (st.box && !on.prize(n).ok) audio.orgel((st.box = false));
       audio.stop();
@@ -99,20 +110,22 @@
       if (!turns()) st.night = false;
       audio.turn(+st.night);
       const k = SONGS[SONGS.indexOf(n) + 1];
-      if (k !== undefined && on.open(k)) audio.later(k, Object.fromEntries(MAIN.map(p => [p, st.seats[p]])), true); // 次の曲の4人の声も、手のあいているうちに
-      seek.max = audio.song.span;
+      if (k !== undefined && on.open(k))
+        audio.later(k, Object.fromEntries(MAIN.map(p => [p, st.seats[p]])), true, st.box && on.prize(k).ok); // 次の曲の4人の声も、手のあいているうちに
       if (!st.wait) begin(0);
       paint();
     }
     function begin(t) {
       st.wait = false;
-      audio.start(t);
+      const box = st.box && audio.ready();
+      audio.start(box ? Math.max(audio.song.loopStart, t) : t);
+      boxed = st.box && audio.has("box");
       mix(0.02);
       on.song();
     }
     // 声ができた
     function ready() {
-      if (st.wait) begin(0);
+      if (st.wait) begin(from);
       paint();
     }
     function toggle() {
@@ -130,7 +143,7 @@
       audio.turn(+v);
       paint();
     }
-    const jump = t => !st.wait && begin(Math.max(0, Math.min(audio.song.span - 0.05, t)));
+    const jump = t => !st.wait && begin(head() + Math.max(0, Math.min(span() - 0.05, t)));
 
     // ---- だれが歌うか ----
     // 前の4人だけで歌っているか
@@ -359,18 +372,21 @@
 
     // 毎コマ: 進みの棒と、声の波
     function frame() {
-      const { span } = audio.song,
-        t = st.wait ? 0 : Math.max(0, audio.now(true)) % span;
+      const all = span(),
+        t = st.wait ? 0 : Math.max(0, audio.now(true) - head()) % all;
+      if (+seek.max !== all) seek.max = all;
       if (!held) seek.value = t;
-      seek.style.setProperty("--v", (seek.value / span) * 100 + "%");
+      seek.style.setProperty("--v", (seek.value / all) * 100 + "%");
       side.classList.toggle("wait", audio.turning);
-      $(".at").textContent = st.wait ? "発声練習中" : clock(+seek.value);
-      $(".len").textContent = clock(span);
+      $(".at").textContent = st.wait ? (st.box ? "じゅんび中" : "発声練習中") : clock(+seek.value);
+      $(".len").textContent = clock(all);
       if (busy) busy--;
       if (told && !--told) tell();
       if (st.box && !boxed && !st.wait && audio.has("box")) {
         boxed = true;
-        mix(0.25);
+        // 前奏のとちゅうだったら、オルゴールの頭へ
+        if (audio.now() < head()) begin(0);
+        else mix(0.25);
       }
       audio.tend();
       point();
@@ -415,9 +431,9 @@
       get seats() {
         return st.seats;
       },
-      // オルゴールが流れているか
+      // オルゴールが流れているか。音ができるのを待つ間も、箱は出しておく
       get boxed() {
-        return boxed;
+        return boxed || (st.box && st.wait);
       },
       get still() {
         return st.still;
