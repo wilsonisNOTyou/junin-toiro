@@ -707,23 +707,6 @@ h2 {
     light 0.45s ease-out,
     sway 2.4s ease-in-out 0.45s infinite;
 }
-/* 宝をぜんぶ見つけたあとの、金色の題 */
-#title.golden h1 .on {
-  --c: #ffd83a;
-  text-shadow:
-    0 -2px #fff6c0,
-    4px 0 #7a3c10,
-    -4px 0 #7a3c10,
-    0 4px #7a3c10,
-    0 -4px #7a3c10,
-    4px 4px #7a3c10,
-    -4px 4px #7a3c10,
-    4px -4px #7a3c10,
-    -4px -4px #7a3c10,
-    0 8px #4a2408,
-    4px 8px #4a2408,
-    -4px 8px #4a2408;
-}
 #title h1 span:nth-child(1) {
   --c: #e39bbd;
   translate: 0 0.16em;

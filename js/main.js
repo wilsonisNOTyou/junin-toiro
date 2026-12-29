@@ -88,7 +88,7 @@
     while (!opened(n)) n--;
     no = cleared(n) && n + 1 < STAGES.length ? n + 1 : n;
   }
-  // 見つけた宝。その面の宝がそろうと、その曲のオルゴールが聴ける。24こ全部で、題の字が金色になり、残りの曲のオルゴールも聴ける
+  // 見つけた宝。その面の宝がそろうと、その曲のオルゴールが聴ける。24こ全部で、残りの曲のオルゴールも聴ける
   const found = n => levels[n].treasures.map((_, i) => (store.of(n).finds || []).includes(i)),
     prizes = () => STAGES.flatMap((_, n) => found(n)),
     prize = n => {
@@ -366,7 +366,6 @@
     }));
     flash.classList.add("cut");
     view.load(S, friends, prizes());
-    ui.golden(prize("title").ok);
     ui.play(false);
     for (const k of ["select", "juke", "ending", "opening", "pause", "over", "result"]) ui.show(k, false);
     ui.show("title");

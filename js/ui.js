@@ -754,7 +754,7 @@
         (r.first && names ? `<span>${names}は、タイトルの舞台でも</span><span>いっしょに歌うよ。</span><br>` : "") +
         (r.full ? "<span>10人が、そろった！</span><span>ジュークボックスで、</span><span>みんなの歌が聴ける。</span><br>" : "") +
         (r.every
-          ? "<span>宝が、ぜんぶそろった！</span><span>タイトルの題が、金色にかわる。</span><br>"
+          ? "<span>宝が、ぜんぶそろった！</span><span>タイトルとエンディングの曲も、</span><span>オルゴールで聴ける。</span><br>"
           : r.whole
             ? `<span>宝がそろった！</span><span>${r.juke ? "ジュークボックスで、" : "10人がそろったら、"}</span><span>この曲のオルゴールが聴ける。</span><br>`
             : "") +
@@ -774,10 +774,6 @@
       volumes,
       result,
       curtain,
-      // 宝をぜんぶ見つけたら、題の字が金色に
-      golden(v) {
-        $("#title", root).classList.toggle("golden", v);
-      },
       letters: light,
       singers,
       // 新しく始めるとき
