@@ -22,17 +22,19 @@
         uShine: { value: new THREE.Color() },
         uLine: { value: 0.4 },
         uFlat: { value: 1 },
+        uClear: { value: 0 }, // 1 なら、波と水の色をうすくして、映った絵をはっきり見せる
       },
       vertexShader:
         "varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: `varying vec3 vP; uniform sampler2D uMap; uniform vec3 uTint, uShine; uniform float uLine, uFlat; ${NOISE}
+      fragmentShader: `varying vec3 vP; uniform sampler2D uMap; uniform vec3 uTint, uShine; uniform float uLine, uFlat, uClear; ${NOISE}
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes, cell = floor(uv * vec2(uRes.x / uRes.y, 1.) * 150.); // 波は、ドットにそろえる
   float deep = clamp((uLine - uv.y) / max(uLine, .01), 0., 1.), // 手前ほど 1
     t = floor(uTime * 8.) / 8.,
     row = cell.y + floor(sin(cell.x * .05 + t) * 1.5),
     wave = sin(row * .9 + t * 2.4) * .55 + sin(row * .37 - t * 1.7 + cell.x * .02) * .45;
-  uv.x += wave * mix(.0006, .0032, deep); uv.y += wave * .0012;
+  float w = 1. - uClear * .8;
+  uv.x += wave * mix(.0006, .0032, deep) * w; uv.y += wave * .0012 * w;
   uv.y = uLine + (uv.y - uLine) / uFlat; // ひっくり返る間は、つぶれている分を、もとにもどして読む
   vec3 c = texture2D(uMap, vec2(uv.x, 1. - uv.y)).rgb;
   if (uv.y < 0.) { // ひっくり返る間は、映った絵のはしより下も見える。そこは、縦じまにならないように、はしの色をぼかして続ける
@@ -40,10 +42,10 @@ void main() {
     for (int i = -4; i <= 4; i++) s += texture2D(uMap, vec2(clamp(uv.x + float(i) * .05, 0., 1.), .985)).rgb;
     c = mix(c, s / 9., smoothstep(0., .1, -uv.y));
   }
-  c = mix(c, uTint, .1 + .16 * deep);
+  c = mix(c, uTint, (.1 + .16 * deep) * w);
   vec4 n = texture2D(uNoise, (vec2(floor(vP.x * 4.) , floor(vP.z * 5.)) + .5) / 64.);
   float glint = step(.955, fract(n.r + t * .23)) * step(.5, n.g); // きらめき
-  c += uShine * (glint * mix(.42, .1, deep) + step(.86, wave) * .04);
+  c += uShine * (glint * mix(.42, .1, deep) + step(.86, wave) * .04) * w;
   // 岸のきわの、明るいすじ
   float lip = step(abs(vP.z - 3.08 - .05 * sin(vP.x * 2. + t * 3.)), .05);
   c = mix(c, uShine, lip * .35);

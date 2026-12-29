@@ -2194,3 +2194,37 @@ dd b {
     transition: none !important;
   }
 }
+
+/* 試作の切りかえ(?try=lake を付けて開いたときだけ) */
+#trial {
+  position: absolute;
+  right: 12px;
+  top: 64px;
+  z-index: 3;
+  padding: 6px 10px;
+  background: rgb(24 20 52 / 0.78);
+  color: #fff;
+  font-size: 13px;
+}
+#trial[hidden] {
+  display: none;
+}
+#trial p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+  white-space: nowrap;
+}
+#trial button {
+  padding: 2px 7px;
+  border: 0;
+  background: rgb(255 255 255 / 0.12);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#trial button[aria-pressed="true"] {
+  background: #ffd45a;
+  color: #2a2440;
+}
