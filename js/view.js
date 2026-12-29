@@ -692,6 +692,10 @@
     const lead = () => cast[S.order[0]],
       GOLD = ["#ffd83a", "#fff6c0", "#ffb03a"];
     const ON = {
+      dive: e => {
+        plunge = L.side(e.y) ? e.y + L.deep : e.y;
+        sink = e.big ? 1 : 0;
+      },
       jump: e => {
         cast[e.id].squash(e.id === "black" ? 1.12 : 1.24);
         dust(e.x, e.y, 4);
@@ -1184,13 +1188,11 @@
       hop = 0,
       side = 0, // さかさまの湖の、今いるほう(0 昼、1 夜)
       turn = 0, // 水面にとびこんで、絵がひっくり返る動きの残り(1 → 0)
-      way = 0, // 水面をくぐったときの、画面の返し方(試作)。0 くぐるたびに返す、1 岸に立ってから返す、2 やわらかく切りかえる
       stood = 0, // 岸や足場に、立ちつづけている時間
-      soft = 0, // 夕方の色のもやの、こさ(返し方 2)
       dived = false, // くぐってから、まだ落ちついて立っていないか
-      snap = false, // このコマの絵を、とっておく
-      fade = 0, // とっておいた絵が、消えるまで(1 → 0)
-      veil = null, // もやの板と、とっておいた絵
+      under = false, // 今、水面の下に見えているむこうの湖にいるか。その間は、画面を返さない
+      plunge = 0, // いちばん新しくくぐった水面の高さ(湖は 0、高い段の池は、その段の高さ)
+      sink = 0, // ブラックの深い飛びこみなら 1。はじめから広く見せる
       water = null, // 湖の水面
       pane = null, // 水面に映る、むこうの湖の絵
       fine = 3, // 画質
@@ -1215,59 +1217,22 @@
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
     }
-    // 画面にそのまま描くときと、同じ色の計算になる、絵の入れ物(材質を作り直さずにすむ)
-    function screenCopy(w, h) {
-      const t = new THREE.WebGLRenderTarget(w, h);
-      t.isXRRenderTarget = true;
-      t.texture.colorSpace = THREE.SRGBColorSpace;
-      t.texture.internalFormat = "RGBA8";
-      return t;
-    }
     // 湖の水面と、そこに映す絵を用意する
     function soak() {
       if (water) water.visible = !!L.deep;
       if (!L.deep) return;
       if (!water) scene.add((water = g.MIRROR.surface()));
-      const k = (way === 1 ? [0.5, 0.65, 0.8, 1] : [0.34, 0.42, 0.5, 0.6])[fine],
+      const k = [0.5, 0.65, 0.8, 1][fine],
         w = Math.max(2, Math.round(canvas.width * k)),
         h = Math.max(2, Math.round(canvas.height * k));
       if (pane?.width === w && pane.height === h) return;
       pane?.dispose();
-      pane = screenCopy(w, h);
+      pane = new THREE.WebGLRenderTarget(w, h);
+      // 画面にそのまま描くときと、同じ色の計算にする(材質を作り直さずにすむ)
+      pane.isXRRenderTarget = true;
+      pane.texture.colorSpace = THREE.SRGBColorSpace;
+      pane.texture.internalFormat = "RGBA8";
       water.material.uniforms.uMap.value = pane.texture;
-    }
-    // 返し方 2 のための板。もやは、足場のうしろだけにかけて、昼と夜の明るさを近づける
-    function drape() {
-      const haze = new THREE.Mesh(
-          new THREE.PlaneGeometry(320, 240),
-          new THREE.MeshBasicMaterial({ color: "#8d86a8", transparent: true, depthWrite: false, fog: false }),
-        ),
-        last = new THREE.Mesh(
-          new THREE.PlaneGeometry(2, 2),
-          new THREE.ShaderMaterial({
-            uniforms: { uMap: { value: null }, uK: { value: 0 } },
-            vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
-            fragmentShader:
-              "varying vec2 vUv; uniform sampler2D uMap; uniform float uK; void main() { gl_FragColor = vec4(texture2D(uMap, vUv).rgb, uK); }",
-            transparent: true,
-            depthTest: false,
-            depthWrite: false,
-          }),
-        );
-      haze.position.z = -7.5;
-      haze.renderOrder = 5;
-      last.renderOrder = 999;
-      haze.frustumCulled = last.frustumCulled = haze.visible = last.visible = false;
-      scene.add(haze, last);
-      return { haze, last };
-    }
-    function flipping(n) {
-      way = n;
-      soft = fade = 0;
-      snap = dived = false;
-      if (n === 2) veil ||= drape();
-      if (veil) veil.haze.visible = veil.last.visible = false;
-      soak();
     }
     // タイトルと面をえらぶ画面で、下から何割が、文字でふさがっているか。
     // head は、上から何割か(ジュークボックス。2列が、上と下の文字の間におさまるようにする)
@@ -1318,8 +1283,8 @@
       P.reset(S);
       soak();
       side = L.deep ? L.side(S.y) : 0;
-      turn = soft = fade = 0;
-      snap = dived = false;
+      turn = plunge = sink = 0;
+      dived = under = false;
       spans = pairs();
       prev = {};
       foePrev = [];
@@ -1690,29 +1655,24 @@
       // カメラ
       const half = (vh * aspect) / 2;
       const play = mode === "play" && !goal;
-      // S.y を、いま見ている側の高さにそろえる
-      const seen = () => (L.deep && L.side(S.y) !== side ? S.y + (side ? -L.deep : L.deep) : S.y);
       stood = S.ground ? stood + dt : 0;
       if (stood > 0.4) dived = false;
-      // 返し方 1: 水面の下にいる間は、返さずに、さかさまのまま見せる。高い段の池では、画面に入りきらないので、返す
-      const under =
-        way === 1 && play && S.phase === "play" && L.deep && L.side(S.y) !== side && stood < 0.12 && (dived || seen() + side * L.deep < 1);
-      if (L.deep && L.side(S.y) !== side) dived = true;
-      if (L.deep && L.side(S.y) !== side && !under) {
+      // 湖に飛びこんでも、岸か足場に立つまでは、画面を返さない。むこうにいる間は、水面の下に、さかさまに見えている。
+      // 高い段の池からくぐったときは、画面に入りきらないので、すぐに返す
+      const far = !!L.deep && L.side(S.y) !== side;
+      under = far && play && S.phase === "play" && stood < 0.12 && (under || plunge < 1);
+      if (far) dived = true;
+      if (far && !under) {
         // 水面のむこうへ。カメラも、同じ高さのまま、むこうへうつる
         side = 1 - side;
         const d = side ? -L.deep : L.deep;
         if (Math.abs(cam.y - S.y) > L.deep / 2) cam.y += d;
         cam.gy = S.y;
         turn = calm || mode !== "play" ? 0 : 1;
-        if (way === 2 && turn) {
-          turn = 0;
-          snap = true;
-        }
       }
       turn = Math.max(0, turn - dt / 0.38);
       const base = side * -(L.deep || 0); // 水面の高さ
-      const sy = seen();
+      const sy = under ? S.y + (side ? -L.deep : L.deep) : S.y; // いま見ている側にそろえた、先頭の子の高さ
       if (S.ground || sy < cam.gy) cam.gy = sy;
       else if (sy > cam.gy + 3.4) cam.gy = sy - 3.4;
       let tx = S.x + S.face * 1.5 + cl(S.vx * 0.24, -3.4, 3.4),
@@ -1753,12 +1713,17 @@
         if (P.lake) {
           tz = 1.45;
           ty = base + Math.max(0, cam.gy - base - 3);
-          // 返し方 1: 飛びこみつづけている間は、上も下も同じだけ見える所で、止めておく
-          if (way === 1 && dived) ty = under ? base - 1 - Math.max(0, sy - base - 5) : Math.max(base - 1, ty - 1);
+          // 飛びこみつづけている間は、上も下も同じだけ見える所で、止めておく
+          if (dived) {
+            // むこうで高く上がるときは、広く引いて見せる。カメラが水面の下にもぐると、湖が消えてしまうので、下げるのは少しだけ
+            const far = under ? Math.max(sink, cl((sy - base - 4.5) / 4)) : 0;
+            ty = under ? base - 1 - far * 1.6 : Math.max(base - 1, ty - 1);
+            tz += far * 0.4;
+          }
         }
         // 大波に追われている間は、もっと引いて、うしろの波も見せる
         if (S.hunt && !S.hunt.over) {
-          tz = 1.62;
+          tz = Math.max(tz, 1.62);
           tx = S.x - 0.6;
         }
         // 前に高いがけがあるときは、少し引いて、上まで見せる
@@ -1821,7 +1786,7 @@
       cam.x += (tx - cam.x) * ease(dt, goal ? 2 : 3.6);
       if (play) cam.x = cl(cam.x, S.x - half * mix(0.3, 0.72, Math.min(1, reach * 2)), S.x + half * mix(0.5, 0.86, Math.min(1, reach * 2)));
       cam.y += (ty - cam.y) * ease(dt, goal ? 2 : 5.5);
-      cam.zoom += (tz - cam.zoom) * ease(dt, 2.4);
+      cam.zoom += (tz - cam.zoom) * ease(dt, under && sink ? 6 : 2.4);
       const cave = play && L.at(Math.floor(S.x), Math.floor(S.y + 0.5)) === LV.CAVE;
       low += ((cave ? 1 : 0) - low) * ease(dt, 2.6);
       const D = (vh * cam.zoom) / 2 / Math.tan((15 * Math.PI) / 180),
@@ -1834,9 +1799,8 @@
       const jx = Math.sin(time * 71) * shake * 0.5,
         jy = Math.cos(time * 83) * shake * 0.5;
       // ひっくり返る動きの前の半分は、まだ、もとの側から見ている
-      const old = turn > 0.5 || snap,
-        from = old ? 1 - side : side,
-        slip = old ? (side ? L.deep : -L.deep) : 0;
+      const from = turn > 0.5 ? 1 - side : side,
+        slip = turn > 0.5 ? (side ? L.deep : -L.deep) : 0;
       camera.position.set(cam.x + jx, ly + slip + D * 0.115 + jy, D);
       camera.lookAt(cam.x + jx, ly + slip + jy, 0);
       camera.updateMatrixWorld();
@@ -1880,38 +1844,9 @@
       } else gloom(dt, still);
       rainbow(dt);
       flash = Math.max(0, flash - dt * 4);
-      if (veil) {
-        soft += ((way === 2 && play && P.lake && dived ? 1 : 0) - soft) * ease(dt, dived ? 7 : 1.6);
-        fade = Math.max(0, fade - dt / 0.4);
-        veil.haze.visible = soft > 0.01;
-        veil.haze.material.opacity = soft * 0.62;
-        veil.haze.position.set(cam.x, -L.deep / 2 || 0, -7.5);
-        veil.last.visible = false;
-      }
       if (P.lake) reflect(from, ly + slip - from * -L.deep, D, hidden);
       else heaven();
-      if (veil && fade) {
-        veil.last.visible = true;
-        veil.last.material.uniforms.uK.value = fade * fade * (3 - 2 * fade);
-      }
       if (!hidden) renderer.render(scene, camera);
-      if (snap) {
-        // いまの絵をとっておいて、つぎのコマから、むこうの湖の絵の上で、うすくしていく
-        snap = false;
-        fade = 1;
-        const w = canvas.width,
-          h = canvas.height;
-        if (veil.shot?.width !== w || veil.shot.height !== h) {
-          veil.shot?.dispose();
-          veil.shot = screenCopy(w, h);
-          veil.last.material.uniforms.uMap.value = veil.shot.texture;
-        }
-        renderer.shadowMap.autoUpdate = false;
-        renderer.setRenderTarget(veil.shot);
-        renderer.render(scene, camera);
-        renderer.setRenderTarget(null);
-        renderer.shadowMap.autoUpdate = true;
-      }
       if (turn) camera.updateProjectionMatrix();
     }
     // 湖の水面に、むこう側の湖を映す。水面で上下をひっくり返したカメラで、むこう側を描いておき、水面にはる。
@@ -1940,8 +1875,8 @@
           if (!cast[id].root.visible) continue;
           const h = p.y > -L.deep / 2 ? p.y : p.y + L.deep;
           moved.push([p, p.y]);
-          // 返し方 1: 上にいる子は映さない(その子が、今どちらにいるか、迷わないように)
-          p.y = way === 1 && dived && L.side(p.y) === from ? 999 : yOf(there) + h;
+          // 飛びこみつづけている間、上にいる子は映さない(その子が、今どちらにいるか、迷わないように)
+          p.y = dived && L.side(p.y) === from ? 999 : yOf(there) + h;
         }
         const { x, y } = U.uRes.value;
         U.uRes.value.set(pane.width, pane.height);
@@ -1957,7 +1892,7 @@
       sides.forEach((s, k) => (s.G.visible = k === from));
       heaven(from);
       u.uTint.value.set(from ? "#1c3a86" : "#141a56");
-      u.uClear.value = mix(u.uClear.value, way === 1 && dived ? 1 : 0, 0.12);
+      u.uClear.value = mix(u.uClear.value, dived ? 1 : 0, 0.12);
       u.uShine.value.set(from ? "#c8dcff" : "#ffffff");
       // ひっくり返る動き。水面の線をはさんで、上下をおしつぶし、裏返して、またのばす
       TMP.set(camera.position.x, yOf(from) + line, 3).project(camera);
@@ -2109,7 +2044,6 @@
       seat: seatAt,
       stand,
       quality,
-      flipping,
       where,
       feet,
       singer: placeOf,

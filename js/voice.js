@@ -531,27 +531,7 @@
           return (Math.sin(TAU * f) + 0.3 * Math.sin(TAU * 2.7 * f) * Math.exp(-t / 0.02)) * Math.exp(-t / 0.08) * 0.32 * sm(t / 0.002);
         });
       },
-      // ぽちゃん。水の玉が、きゅっと上がって消える。高さは、ラ(A4)のあたり
-      plop(sr) {
-        return mk(0.42, sr, (t, R) => {
-          const a = Math.sin(TAU * (440 * t - 9 * (1 - Math.exp(-t / 0.03)))) * Math.exp(-t / 0.075) * sm(t / 0.004),
-            u = t - 0.12,
-            b = u > 0 ? Math.sin(TAU * (660 * u - 6 * (1 - Math.exp(-u / 0.02)))) * Math.exp(-u / 0.045) * sm(u / 0.003) * 0.4 : 0;
-          return (a + b + (R() * 2 - 1) * Math.exp(-t / 0.006) * 0.12) * 0.42;
-        });
-      },
-      // どぷん。低く、深くしずむ
-      gulp(sr) {
-        let l = 0;
-        return mk(0.6, sr, (t, R) => {
-          l += (0.03 + 0.1 * Math.exp(-t / 0.04)) * (R() * 2 - 1 - l);
-          const low = Math.sin(TAU * (95 * t + 7 * (1 - Math.exp(-t / 0.06)))) * Math.exp(-t / 0.13),
-            u = t - 0.09,
-            up = u > 0 ? Math.sin(TAU * (170 * u + 420 * u * u)) * Math.exp(-u / 0.09) * 0.4 * sm(u / 0.012) : 0;
-          return (low * 0.75 + up + l * 1.5 * Math.exp(-t / 0.1)) * 0.6 * sm(t / 0.006);
-        });
-      },
-      // ぴしゃっ。水切りの石が、水面をかすめる
+      // 水面をくぐるときの、軽い「ぴしゃっ」
       skip(sr) {
         let l = 0;
         return mk(0.16, sr, (t, R) => {

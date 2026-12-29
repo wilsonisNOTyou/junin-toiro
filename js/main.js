@@ -843,7 +843,6 @@
   };
   // ?rise=1〜3 を付けて開くと、面を進むほど曲が盛り上がる案を、遊びながら試せる(1 声、2 足ぶみと手びょうし、3 両方)
   audio.swell(+(/[?&]rise=([1-3])/.exec(g.location.search)?.[1] || 0));
-  g.TRIAL?.create({ audio, view, playing: () => mode === "play" && S.L.deep });
   audio.prepare();
   home();
   resize();

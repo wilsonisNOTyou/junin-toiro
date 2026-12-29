@@ -53,8 +53,6 @@
       "gust",
       "splash",
       "drop",
-      "plop",
-      "gulp",
       "skip",
     ],
     KEEP = 8; // 今は使わない歌を、いくつまで取っておくか(1人の歌1つで7MBほど)
@@ -872,34 +870,8 @@
       toll = (m, later) => Math.pow(2, (snapTo(m, later) - 72) / 12),
       // (e.x, e.y) で鳴る音の、大きさと左右。遠いほど小さい。r マスはなれると、聞こえない
       from = (e, S, r = 24) => ({ k: Math.max(0, 1 - Math.hypot(e.x - S.x, (e.y - S.y) * 0.7) / r), pan: cl((e.x - S.x) / 12) });
-    // 水面をくぐる音の、ほかの案(試作)。dips は、えらんでいる番号(0 は、今の音)
-    let dips = 0,
-      lap = 0, // つづけてくぐった回数
+    let lap = 0, // 水面を、つづけてくぐった回数
       lapAt = -9;
-    const DIPS = [
-      null,
-      // ぽちゃん
-      e => play("plop", { gain: e.big ? 1.5 : 1.2, wet: 0.35, rate: climb(e.side ? 0 : 2, 65, 69) }),
-      // どぷん。あとから、泡が2つ
-      e => {
-        play("gulp", { gain: e.big ? 1.2 : 0.9, wet: 0.2, rate: e.side ? 0.9 : 1.05 });
-        for (const [at, rate] of [[0.2, 0.75], [0.31, 1]]) play("bubble", { gain: 0.22, wet: 0.3, at, rate }); // prettier-ignore
-      },
-      // ハープ。水の音はほとんどなくて、曲の和音をはじく。つづけてくぐると、1段ずつ高くなる
-      e => {
-        const now = ctx.currentTime;
-        lap = now - lapAt < 1.8 ? (lap + 1) % 5 : 0;
-        lapAt = now;
-        play("skip", { gain: 0.5, rate: 0.7, wet: 0.2 });
-        for (let i = 0; i < 3; i++)
-          play("glass", { gain: 1 - i * 0.15, wet: 0.6, at: i * 0.07, rate: climb(lap + (e.side ? 2 - i : i), 67, 84) });
-      },
-      // 水切り。ぴしゃっと軽く、しずくが1つ
-      e => {
-        play("skip", { gain: e.big ? 2.4 : 2, rate: e.side ? 0.85 : 1, wet: 0.2 });
-        play("drop", { gain: 0.7, wet: 0.5, at: 0.05, rate: climb(e.side ? 1 : 3, 69, 81) });
-      },
-    ];
     const SOUND = {
       jump: e => cry(e.id, "hop", { gain: 0.34, wet: 0.1 }),
       land: e => play("thud", { gain: e.id === "black" ? 0.3 : 0.07, rate: e.id === "black" ? 1.2 : 2 }),
@@ -1190,13 +1162,15 @@
         play(e.fell ? "bubble" : "boing", { gain: 0.6, rate: 0.8 });
         cry(e.id, "hop", { gain: 0.5, wet: 0.3 });
       },
-      // さかさまの湖: 水面をくぐると、昼は上がり、夜は下がる、しずくの音
+      // さかさまの湖: 水面をくぐると、曲の和音を、ハープのようにはじく(昼は上がり、夜は下がる)。つづけてくぐると、1段ずつ高くなる
       dive: e => {
+        const now = ctx.currentTime;
+        lap = now - lapAt < 1.8 ? (lap + 1) % 5 : 0;
+        lapAt = now;
         if (e.big) play("thud", { gain: 0.6, rate: 0.7 });
-        if (dips) return DIPS[dips](e);
-        play("splash", { gain: e.big ? 1.15 : 0.8, rate: e.big ? 0.75 : 1, wet: 0.3 });
-        for (let i = 0; i < 4; i++)
-          play("drop", { gain: 0.42 - i * 0.05, wet: 0.6, at: 0.07 + i * 0.075, rate: climb(e.side ? 5 - i : i + 1, 71, 81) });
+        play("skip", { gain: 0.5, rate: 0.7, wet: 0.2 });
+        for (let i = 0; i < 3; i++)
+          play("glass", { gain: 1 - i * 0.15, wet: 0.6, at: i * 0.07, rate: climb(lap + (e.side ? 2 - i : i), 67, 84) });
       },
       whirl: () => {
         play("splash", { gain: 1, rate: 0.55, wet: 0.4 });
@@ -1382,11 +1356,6 @@
       turn,
       orgel,
       // 曲の盛り上げを決める。遊んでいるとちゅうでも、曲は続けたまま
-      // 水面をくぐる音の案(試作)。hear なら、その場で鳴らしてみる
-      dip(n, hear) {
-        dips = n;
-        if (hear && ctx) SOUND.dive({ side: 0 });
-      },
       swell(v) {
         rise = v;
         if (!need.length) return; // まだ、曲を決めていない
