@@ -381,13 +381,28 @@
     later(no); // このあとで遊ぶ面の声も
     if (again) raise(HOME.loopStart);
   }
+  // 面の景色を、1つずつ、先に作っておく(切りかえで止まらないように)。すぐ遊びそうな面から。
+  // 1つ作る間は画面が止まるので、幕は、ぜんぶできてから上げる
+  const rest = STAGES.map((_, i) => levels[(no + i) % STAGES.length]),
+    steps = () => audio.progress() * 0.5 + (1 - rest.length / STAGES.length) * 0.5;
+  function furnish() {
+    if (mode === "play") return void setTimeout(furnish, 1000); // 遊んでいる間は、じゃまをしない
+    try {
+      view.warm(rest[0]);
+    } catch (e) {
+      console.error(e); // 作れない面があっても、幕は上がるように
+    }
+    rest.shift();
+    if (mode === "title" && wanted) raise(from);
+    if (rest.length) setTimeout(furnish, 30);
+  }
   // 幕を上げる。t は、曲のどこからか
   function raise(t = 0) {
     audio.unlock();
     audio.resume();
     from = t;
-    wanted = !audio.ready();
-    ui.loading(audio.progress(), wanted);
+    wanted = !audio.ready() || rest.length > 0;
+    ui.loading(steps(), wanted);
     if (wanted) return;
     show = { t, own: !audio.ctx, still: 0 };
     since = 0;
@@ -816,7 +831,7 @@
   for (const k in vol) audio.volume(k, vol[k]);
   ui.volumes(vol);
   audio.onstep = p => {
-    if (wanted) ui.loading(p, true);
+    if (wanted) ui.loading(mode === "title" ? steps() : p, true);
   };
   audio.onready = () => {
     if (mode === "title") {
@@ -834,8 +849,7 @@
   view.renderer.compile(view.scene, view.camera);
   requestAnimationFrame(frame);
   ui.ready();
-  // 面の絵は、幕が上がるのを待っている間に作っておく(切りかえで止まらないように)。すぐ遊びそうな面から
-  STAGES.map((_, i) => (no + i) % STAGES.length).forEach((n, i) => setTimeout(() => view.warm(levels[n]), 500 + i * 400));
+  setTimeout(furnish, 100);
   g.GAME = {
     get S() {
       return S;
