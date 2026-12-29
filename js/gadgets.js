@@ -1,4 +1,5 @@
-/* 空の面で加わったしかけの絵。風の出る管、いばらと花、四つの鈴、雑音のとげ、途中で加わる子を待つ門。
+/* 空の面で加わったしかけの絵。風の出る管、四つの鈴、途中で加わる子を待つ門。
+   いばらと花、雑音のとげ(thorny)は、どの面でも使う。
    見た目だけで、当たりの決まりは sim.js が持つ */
 (function (g) {
   const THREE = g.THREE,
@@ -71,58 +72,6 @@
     lampIm.setColorAt(0, COL.set("#fff"));
     for (let i = 0; i < pipes.length * STREAK; i++) streakIm.setColorAt(i, COL.set(i % 2 ? "#ffffff" : "#5cbcff"));
 
-    // ---- いばら。花にかわると、つるは道のうしろへ下がって、花のかざりになる ----
-    const thorns = L.briars.flatMap((b, i) => {
-        const foot = Math.min(...b.map(c => c.y));
-        return b.map(c => ({ ...c, i, foot: c.y === foot }));
-      }),
-      from = L.briars.map(b => ({ x: b[0].x, y: b[0].y })), // どこから花にかわるか
-      vine = new Builder(),
-      green = new Builder();
-    // 2本のつるが、よじれながらのびる。上下にも左右にもつながる
-    for (const [z, at] of [
-      [-1.8, 0],
-      [-0.1, 0.3],
-      [1.6, 0.6],
-    ])
-      for (let j = 0; j < 8; j++) {
-        const t = (j / 8 + at) * Math.PI * 2,
-          y = j / 8;
-        for (const [d, c] of [
-          [1, "#6b4192"],
-          [-1, "#4e3a72"],
-        ]) {
-          const x = Math.sin(t) * 0.36 * d,
-            q = z + Math.cos(t) * 0.2 * d;
-          vine.box(x, y, q, 0.2, 0.15, 0.2, "plain", c, { ...SOLID, low: 0.72 });
-          // 曲がりかどに、とげ。先ほど細く、白い
-          if (Math.abs(Math.sin(t)) > 0.9)
-            for (const [r, w, h, k, e] of [
-              [0.14, 0.14, 0.16, "#c0608c", 0.1],
-              [0.26, 0.13, 0.1, "#ff9cc0", 0.3],
-              [0.37, 0.11, 0.05, "#fff0f6", 0.6],
-            ])
-              vine.box(x + Math.sign(x) * r, y + 0.02, q + 0.06, w, h, h, "plain", k, { ...SOLID, em: e });
-          if (j % 4 === 1 && d > 0) vine.box(x * 0.4, y, q + 0.24, 0.26, 0.2, 0.06, "plain", "#3f7a62", { ...SOLID, low: 0.8 });
-        }
-      }
-    for (let j = 0; j < 4; j++) {
-      const x = Math.sin((j / 4) * Math.PI * 2) * 0.27;
-      green
-        .box(x, j / 4, -2.2, 0.24, 0.27, 0.24, "plain", j % 2 ? "#3f9f6a" : "#57b97c", { ...SOLID, low: 0.7 })
-        .box(x + (j % 2 ? 0.26 : -0.26), j / 4 + 0.05, -2.15, 0.34, 0.2, 0.2, "plain", "#7ed79a", { ...SOLID, low: 0.8 });
-    }
-    const thornIm = inst(root, vine.geometry(), material("tile", { em: 0.06 }), thorns.length, true),
-      greenIm = inst(root, green.geometry(), material("tile", { em: 0.08 }), thorns.length, true),
-      flowerIm = inst(
-        root,
-        dotGeometry(ART.flower, { "#": "#ffffff", o: "#d8c8e0", w: "#fff6d0", p: "#ffd83a" }, THIN),
-        material("dots", { em: 0.3 }),
-        thorns.length * 3,
-      ),
-      PETAL = ["#ff8fb8", "#ffffff", "#ffd45a", "#9fb8ff", "#d0a0f0", "#ff9a7a"];
-    flowerIm.setColorAt(0, COL.set("#fff"));
-
     // ---- 四つの鈴。鳴らせる子の姿と、そのキーを、上にのせる ----
     const TICKS = 14, // ひびいている残りの時間を見せる、つぶの数
       bellOf = {},
@@ -183,32 +132,6 @@
         return { ...q, m };
       });
 
-    // ---- 雑音のとげ ----
-    const SPIKES = [
-        [90, 0.6, 0.1],
-        [52, 0.66, 0.2],
-        [128, 0.66, 0],
-        [14, 0.62, 0.15],
-        [166, 0.62, 0.1],
-        [70, 0.34, 0.62],
-        [112, 0.34, 0.62],
-        [-22, 0.6, 0.3],
-        [202, 0.6, 0.3],
-      ],
-      foes = L.foes.filter(f => f.type === "X").length,
-      spikeIm = inst(
-        root,
-        new Builder()
-          .box(0, -0.05, 0, 0.38, 0.2, 0.38, "plain", "#b4b4b4", { ...SOLID, low: 0.8 })
-          .box(0, 0.15, 0, 0.26, 0.18, 0.26, "plain", "#dedede", SOLID)
-          .box(0, 0.33, 0, 0.13, 0.17, 0.13, "plain", "#ffffff", { ...SOLID, em: 0.4 })
-          .geometry(),
-        material("tile", { em: 0.12 }),
-        foes * SPIKES.length,
-        true,
-      );
-    if (foes) spikeIm.setColorAt(0, COL.set("#fff"));
-
     // 面をはじめからにしたとき。鈴の上の子は、今の隊に合わせる
     function reset(S) {
       for (const q of pipes) q.s = 0;
@@ -243,7 +166,6 @@
     }
 
     const ON = {
-      flower: e => Object.assign(from[e.i], { x: e.x - 0.5, y: e.y - 0.5 }),
       chime: e => {
         const c = chimes.find(c => Math.abs(c.x - e.x) < 0.1 && c.y === e.y);
         if (c) c.swing = 1;
@@ -310,6 +232,136 @@
       for (const m of [lampIm, streakIm]) m.instanceMatrix.needsUpdate = true;
       if (lampIm.instanceColor) lampIm.instanceColor.needsUpdate = true;
 
+      // 四つの鈴
+      n = 0;
+      chimes.forEach((c, i) => {
+        const q = S.chimes[i],
+          open = S.helps[c.i].open > 0,
+          on = q.on > 0 || open;
+        c.swing = Math.max(0, c.swing - dt / 2.2);
+        const w = Math.sin(time * 13) * 0.5 * c.swing * c.swing + (on && !open ? Math.sin(time * 5) * 0.06 : 0);
+        c.bell.rotation.z = w;
+        c.rope.rotation.z = w * 0.7;
+        // 鳴っていない鈴は、くすんだ色。鳴ると、その子の色に光る。鳴った子とキーは引っこめて、残りの子を目立たせる
+        c.lit = (c.lit || 0) + ((on ? 1 : 0) - (c.lit || 0)) * ease(dt, 14);
+        c.bell.material.color.set("#8f8a9c").lerp(COL.set("#fff"), c.lit);
+        c.bell.material.userData.em.value = (0.55 + 0.2 * Math.sin(time * 6)) * c.lit;
+        c.bell.scale.setScalar(1.4 + c.lit * 0.25);
+        c.mini.scale.setScalar(0.56 * (1 - c.lit * 0.35));
+        c.key.scale.setScalar(1.15 * (1 - c.lit * 0.35));
+        c.mini.rotation.y = Math.sin(time * 1.6 + i) * 0.25;
+        // もうすぐ鳴りやむときは、ちらちらする
+        const left = open ? 0 : q.on / SIM.K.chime,
+          blink = left < 0.25 && (time * 8) % 1 < 0.35;
+        for (let k = 0; k < TICKS; k++) {
+          const t = (k / TICKS) * Math.PI * 2;
+          place(tickIm, n, c.x + Math.sin(t) * 1, c.y + 2.86 + Math.cos(t) * 1, -1.2, k < Math.ceil(left * TICKS) && !blink ? 1 : 0);
+          tickIm.setColorAt(n++, COL.set(c.c));
+        }
+      });
+      tickIm.instanceMatrix.needsUpdate = true;
+      if (tickIm.instanceColor) tickIm.instanceColor.needsUpdate = true;
+      for (const d of doors)
+        for (const l of d.lamps) {
+          const on = S.helps[d.i].open || S.chimes.some(c => c.i === d.i && c.part === l.part && c.on);
+          l.k += ((on ? 1 : 0) - l.k) * ease(dt, 12);
+          l.m.material.color.set("#4a3f62").lerp(COL.set(l.q.c), l.k);
+          l.m.material.userData.em.value = l.k * 1.1;
+          l.m.scale.setScalar(0.8 + l.k * 0.25);
+        }
+
+      // 花の門の上の、音符
+      meets.forEach((m, i) => {
+        m.m.visible = !S.meets[i].got && !far(m.x);
+        m.m.position.set(m.x, m.y + 2.35 + Math.sin(time * 3) * 0.12, -1.7);
+        m.m.rotation.y = Math.sin(time * 1.8) * 0.5;
+      });
+    }
+    return { reset, draw, event: e => ON[e.k]?.(e) };
+  }
+  // いばらと、雑音のとげ。どの面にも置けるように、ほかのしかけとは分けてある
+  function thorny({ root, L }) {
+    // ---- いばら。花にかわると、つるは道のうしろへ下がって、花のかざりになる ----
+    const thorns = L.briars.flatMap((b, i) => {
+        const foot = Math.min(...b.map(c => c.y));
+        return b.map(c => ({ ...c, i, foot: c.y === foot }));
+      }),
+      from = L.briars.map(b => ({ x: b[0].x, y: b[0].y })), // どこから花にかわるか
+      vine = new Builder(),
+      green = new Builder();
+    // 2本のつるが、よじれながらのびる。上下にも左右にもつながる
+    for (const [z, at] of [
+      [-1.8, 0],
+      [-0.1, 0.3],
+      [1.6, 0.6],
+    ])
+      for (let j = 0; j < 8; j++) {
+        const t = (j / 8 + at) * Math.PI * 2,
+          y = j / 8;
+        for (const [d, c] of [
+          [1, "#6b4192"],
+          [-1, "#4e3a72"],
+        ]) {
+          const x = Math.sin(t) * 0.36 * d,
+            q = z + Math.cos(t) * 0.2 * d;
+          vine.box(x, y, q, 0.2, 0.15, 0.2, "plain", c, { ...SOLID, low: 0.72 });
+          // 曲がりかどに、とげ。先ほど細く、白い
+          if (Math.abs(Math.sin(t)) > 0.9)
+            for (const [r, w, h, k, e] of [
+              [0.14, 0.14, 0.16, "#c0608c", 0.1],
+              [0.26, 0.13, 0.1, "#ff9cc0", 0.3],
+              [0.37, 0.11, 0.05, "#fff0f6", 0.6],
+            ])
+              vine.box(x + Math.sign(x) * r, y + 0.02, q + 0.06, w, h, h, "plain", k, { ...SOLID, em: e });
+          if (j % 4 === 1 && d > 0) vine.box(x * 0.4, y, q + 0.24, 0.26, 0.2, 0.06, "plain", "#3f7a62", { ...SOLID, low: 0.8 });
+        }
+      }
+    for (let j = 0; j < 4; j++) {
+      const x = Math.sin((j / 4) * Math.PI * 2) * 0.27;
+      green
+        .box(x, j / 4, -2.2, 0.24, 0.27, 0.24, "plain", j % 2 ? "#3f9f6a" : "#57b97c", { ...SOLID, low: 0.7 })
+        .box(x + (j % 2 ? 0.26 : -0.26), j / 4 + 0.05, -2.15, 0.34, 0.2, 0.2, "plain", "#7ed79a", { ...SOLID, low: 0.8 });
+    }
+    const thornIm = inst(root, vine.geometry(), material("tile", { em: 0.06 }), thorns.length, true),
+      greenIm = inst(root, green.geometry(), material("tile", { em: 0.08 }), thorns.length, true),
+      flowerIm = inst(
+        root,
+        dotGeometry(ART.flower, { "#": "#ffffff", o: "#d8c8e0", w: "#fff6d0", p: "#ffd83a" }, THIN),
+        material("dots", { em: 0.3 }),
+        thorns.length * 3,
+      ),
+      PETAL = ["#ff8fb8", "#ffffff", "#ffd45a", "#9fb8ff", "#d0a0f0", "#ff9a7a"];
+    flowerIm.setColorAt(0, COL.set("#fff"));
+
+    // ---- 雑音のとげ ----
+    const SPIKES = [
+        [90, 0.6, 0.1],
+        [52, 0.66, 0.2],
+        [128, 0.66, 0],
+        [14, 0.62, 0.15],
+        [166, 0.62, 0.1],
+        [70, 0.34, 0.62],
+        [112, 0.34, 0.62],
+        [-22, 0.6, 0.3],
+        [202, 0.6, 0.3],
+      ],
+      foes = L.foes.filter(f => f.type === "X").length,
+      spikeIm = inst(
+        root,
+        new Builder()
+          .box(0, -0.05, 0, 0.38, 0.2, 0.38, "plain", "#b4b4b4", { ...SOLID, low: 0.8 })
+          .box(0, 0.15, 0, 0.26, 0.18, 0.26, "plain", "#dedede", SOLID)
+          .box(0, 0.33, 0, 0.13, 0.17, 0.13, "plain", "#ffffff", { ...SOLID, em: 0.4 })
+          .geometry(),
+        material("tile", { em: 0.12 }),
+        foes * SPIKES.length,
+        true,
+      );
+    if (foes) spikeIm.setColorAt(0, COL.set("#fff"));
+
+    function draw(S, { a, time, camX }) {
+      if (!thorns.length) return;
+      const far = (x, r) => Math.abs(x - camX) > r;
       // いばらと花。さわった所から、順に花にかわっていく。見えている分だけを、前から詰めて置く
       let vines = 0,
         greens = 0,
@@ -352,45 +404,6 @@
         m.instanceMatrix.needsUpdate = true;
       }
       flowerIm.instanceColor.needsUpdate = true;
-
-      // 四つの鈴
-      n = 0;
-      chimes.forEach((c, i) => {
-        const q = S.chimes[i],
-          open = S.helps[c.i].open > 0,
-          on = q.on > 0 || open;
-        c.swing = Math.max(0, c.swing - dt / 2.2);
-        const w = Math.sin(time * 13) * 0.5 * c.swing * c.swing + (on && !open ? Math.sin(time * 5) * 0.06 : 0);
-        c.bell.rotation.z = w;
-        c.rope.rotation.z = w * 0.7;
-        c.bell.material.userData.em.value = on ? 0.55 + 0.2 * Math.sin(time * 6) : 0.12;
-        c.mini.rotation.y = Math.sin(time * 1.6 + i) * 0.25;
-        // もうすぐ鳴りやむときは、ちらちらする
-        const left = open ? 0 : q.on / SIM.K.chime,
-          blink = left < 0.25 && (time * 8) % 1 < 0.35;
-        for (let k = 0; k < TICKS; k++) {
-          const t = (k / TICKS) * Math.PI * 2;
-          place(tickIm, n, c.x + Math.sin(t) * 1, c.y + 2.86 + Math.cos(t) * 1, -1.2, k < Math.ceil(left * TICKS) && !blink ? 1 : 0);
-          tickIm.setColorAt(n++, COL.set(c.c));
-        }
-      });
-      tickIm.instanceMatrix.needsUpdate = true;
-      if (tickIm.instanceColor) tickIm.instanceColor.needsUpdate = true;
-      for (const d of doors)
-        for (const l of d.lamps) {
-          const on = S.helps[d.i].open || S.chimes.some(c => c.i === d.i && c.part === l.part && c.on);
-          l.k += ((on ? 1 : 0) - l.k) * ease(dt, 12);
-          l.m.material.color.set("#4a3f62").lerp(COL.set(l.q.c), l.k);
-          l.m.material.userData.em.value = l.k * 1.1;
-          l.m.scale.setScalar(0.8 + l.k * 0.25);
-        }
-
-      // 花の門の上の、音符
-      meets.forEach((m, i) => {
-        m.m.visible = !S.meets[i].got && !far(m.x);
-        m.m.position.set(m.x, m.y + 2.35 + Math.sin(time * 3) * 0.12, -1.7);
-        m.m.rotation.y = Math.sin(time * 1.8) * 0.5;
-      });
     }
     // 雑音のとげ。list は、見えているとげの雑音 { x, y, s 大きさ }
     function spikes(list, time) {
@@ -417,7 +430,8 @@
       spikeIm.instanceMatrix.needsUpdate = true;
       if (spikeIm.instanceColor) spikeIm.instanceColor.needsUpdate = true;
     }
-    return { reset, draw, spikes, event: e => ON[e.k]?.(e) };
+    const flower = e => Object.assign(from[e.i], { x: e.x - 0.5, y: e.y - 0.5 });
+    return { draw, spikes, event: e => e.k === "flower" && flower(e) };
   }
-  g.GADGETS = { create, KEYS };
+  g.GADGETS = { create, thorny, KEYS };
 })(globalThis);

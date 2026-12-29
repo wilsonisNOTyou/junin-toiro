@@ -64,6 +64,7 @@
       out,
       music,
       air, // 曲ぜんたいの、こもり具合
+      hollow, // 鈴が鳴る間だけ、曲を引っこめるつまみ
       wet,
       sfx,
       room, // ひびき
@@ -365,7 +366,9 @@
       music = node(ctx.createGain(), { gain: 0.62 });
       air = node(ctx.createBiquadFilter(), { type: "lowpass", frequency: AIR[""][0], Q: 0.4 });
       music.connect(air);
-      air.connect(bus.music.dry);
+      hollow = node(ctx.createGain(), { gain: 1 });
+      air.connect(hollow);
+      hollow.connect(bus.music.dry);
       sfx = node(ctx.createGain(), { gain: 0.72 });
       sfx.connect(bus.fx.dry);
       // 広い場所のひびき
@@ -841,6 +844,15 @@
       }
       return s;
     }
+    // 曲を、少しの間だけ k 倍に引っこめる。t 秒くらいで、もとへもどる
+    function dip(k, t) {
+      if (!ctx) return;
+      const g = hollow.gain,
+        now = ctx.currentTime;
+      g.cancelScheduledValues(now);
+      g.setTargetAtTime(k, now, 0.02);
+      g.setTargetAtTime(1, now + 0.25, t / 2);
+    }
     // 今の和音の音で、低いほうから k 番目(from から数える)の高さを鳴らすための速さ。base は、もとの音の高さ
     const climb = (k, from, base) => {
       const T = tones(),
@@ -988,14 +1000,17 @@
       ride: () => play("gust", { gain: 0.7, wet: 0.2, rate: 1.25 }),
       // 四つの鈴: 曲のはじまりと同じ、ド・ソ・ミ・ドの順につみ上がる
       chime: e => {
-        play("bell", { gain: 0.62, wet: 0.6, rate: Math.pow(2, ({ B: 60, T: 67, A: 76, S: 84 }[e.part] - 72) / 12) });
-        cry(e.id, "call", { gain: 0.35, wet: 0.5 });
+        const m = { B: 60, T: 67, A: 76, S: 84 }[e.part];
+        dip(0.7, 0.6); // 合唱にうもれないように
+        play("bell", { gain: 1.2, wet: 0.6, rate: Math.pow(2, (m - 72) / 12) });
+        play("glass", { gain: 0.5, wet: 0.5, rate: Math.pow(2, ((m < 72 ? m + 24 : m + 12) - 84) / 12) }); // 高くすんだ、鳴りはじめ
+        cry(e.id, "call", { gain: 0.4, wet: 0.5 });
       },
       clunk: () => {
-        play("wood", { gain: 1.1, rate: 0.5 });
-        play("bell", { gain: 0.14, rate: 0.47 });
+        play("wood", { gain: 1.6, rate: 0.5 });
+        play("bell", { gain: 0.2, rate: 0.47 });
       },
-      hushed: () => play("glass", { gain: 0.5, rate: 0.5, wet: 0.5 }),
+      hushed: () => play("glass", { gain: 0.9, rate: 0.5, wet: 0.5 }),
       // 歌い返し: 大きな雑音は、にごった音で歌う。歌い返すと、同じ高さで、すんだ鐘とその子の声
       call: e => {
         const m = HIGH[e.part];

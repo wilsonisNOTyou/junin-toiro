@@ -436,7 +436,6 @@
       reset,
       draw,
       shine,
-      spikes: base.spikes,
       event: e => {
         base.event(e);
         ON[e.k]?.(e);

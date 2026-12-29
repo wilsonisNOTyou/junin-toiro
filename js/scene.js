@@ -425,6 +425,7 @@
         box,
         helps,
       }),
+      thorny = g.GADGETS.thorny({ root, L }), // いばらと、雑音のとげ
       propMesh = box(props);
     propMesh.frustumCulled = false;
 
@@ -858,7 +859,7 @@
         for (const i in zees) if (S.foes[i] && (S.foes[i].dead || far(S.foes[i].x))) zees[i].visible = false;
         if (signFoe && S.phase !== "tour") one(signFoe.x, signFoe.y + 1.22, 0.42, 99, Math.sin(time), false);
         if (more?.peek) more.peek(S, { camX, half, time }, one);
-        if (more?.spikes) more.spikes(spiky, time);
+        thorny.spikes(spiky, time);
         if (more?.letters) more.letters(S, lettered, { dt, time });
         stoneIm.instanceMatrix.needsUpdate = true;
         foeIm.count = n;
@@ -1023,6 +1024,7 @@
           });
       });
       clockwork(S, { dt, time, camX, camY, far });
+      thorny.draw(S, { a, time, camX });
       if (more) more.draw(S, { a, dt, time, camX, camY });
       const hoots = here(S, "navy", owls);
       for (const [i, o] of owls.entries()) {
@@ -1209,6 +1211,7 @@
     const event = e => {
       ON[e.k]?.(e);
       if (e.k === "again" && e.e.k === "plant") ON.plant(e.e); // こだまのまいた種
+      thorny.event(e);
       if (more) more.event(e);
     };
     return { root, W, L, night, dawn, sky, dusk, snow, lake, castle, tower, more, reset, draw, shine, event, helps };
